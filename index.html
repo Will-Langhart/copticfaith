@@ -5,6 +5,12 @@
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // In the iOS app, draw under the status bar; CSS pads fixed chrome with env(safe-area-inset-*)
+      if (window.Capacitor?.isNativePlatform?.()) {
+        document.querySelector('meta[name="viewport"]').content += ', viewport-fit=cover';
+      }
+    </script>
     <meta name="theme-color" content="#0f1623" />
     <meta name="description" content="The Ancient Faith: building the Biblical and historical case for Coptic Orthodoxy — Scripture, the Church Fathers, and primary sources, for Protestant readers." />
     <title>The Ancient Faith | Coptic Orthodoxy</title>
