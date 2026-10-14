@@ -277,7 +277,8 @@ export default function AskAFather() {
     ));
 
     try {
-      const res = await fetch('/api/ask-father', {
+      // The iOS app is served from capacitor://localhost, so it needs an absolute API URL
+      const res = await fetch(`${import.meta.env.VITE_API_BASE ?? ''}/api/ask-father`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
