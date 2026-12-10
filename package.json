@@ -8,9 +8,12 @@
     "build": "vite build && node scripts/copy-404.mjs",
     "lint": "eslint .",
     "test": "node --test \"src/**/*.test.js\"",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:ios": "VITE_API_BASE=https://copticfaith.app vite build && cap sync ios"
   },
   "dependencies": {
+    "@capacitor/core": "^8.5.3",
+    "@capacitor/ios": "^8.5.3",
     "@vercel/analytics": "^2.0.1",
     "fuse.js": "^7.1.0",
     "i18next": "^25.8.18",
@@ -21,6 +24,7 @@
     "react-router-dom": "^7.18.2"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.5.3",
     "@eslint/js": "^9.39.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",

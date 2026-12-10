@@ -11,8 +11,8 @@
   left: 0;
   right: 0;
   z-index: 100;
-  height: var(--header-height);
-  padding: 0 clamp(1rem, 4vw, 2rem);
+  height: calc(var(--header-height) + var(--safe-top));
+  padding: var(--safe-top) clamp(1rem, 4vw, 2rem) 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -102,7 +102,7 @@
   align-items: center;
   justify-content: safe center;
   overflow-y: auto;
-  padding: var(--header-height) 2rem 2rem;
+  padding: calc(var(--header-height) + var(--safe-top)) 2rem 2rem;
   animation: navFadeIn 0.3s ease;
 }
 
@@ -113,7 +113,7 @@
 
 .nav-overlay__close {
   position: fixed;
-  top: 1.5rem;
+  top: calc(1.5rem + var(--safe-top));
   right: 1.5rem;
   width: 48px;
   height: 48px;
@@ -471,7 +471,7 @@
 /* ── Progress bar ───────────────────────────────────────────────────────── */
 .progress-bar {
   position: fixed;
-  top: 0;
+  top: var(--safe-top);
   left: 0;
   right: 0;
   height: 3px;
@@ -706,14 +706,14 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  padding: var(--header-height) 2rem 2rem;
+  padding: calc(var(--header-height) + var(--safe-top)) 2rem 2rem;
   overflow-y: auto;
   animation: navFadeIn 0.3s ease;
 }
 
 .toc-overlay__close {
   position: fixed;
-  top: 1.5rem;
+  top: calc(1.5rem + var(--safe-top));
   right: 1.5rem;
   width: 48px;
   height: 48px;

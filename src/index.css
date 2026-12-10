@@ -14,6 +14,8 @@
   --font-body: 'DM Sans', system-ui, sans-serif;
   --font-serif: var(--font-heading);
   --header-height: clamp(3rem, 8vw, 4.5rem);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
   --section-padding: clamp(3rem, 8vw, 6rem);
   --content-width: min(92vw, 1200px);
   --blur-bg: rgba(10, 14, 23, 0.85);
@@ -27,7 +29,7 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: var(--header-height);
+  scroll-padding-top: calc(var(--header-height) + var(--safe-top));
 }
 
 body {

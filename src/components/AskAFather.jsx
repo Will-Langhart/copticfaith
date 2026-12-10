@@ -104,7 +104,7 @@ function loadMessages() {
   try {
     const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '[]');
     // Drop anything left mid-flight by a navigation.
-    return saved.filter(m => !m.loading).map(m => ({ ...m, streaming: false }));
+    return saved.filter(m => !m.loading).map(m => ({ ...m, streaming: false, step: null }));
   } catch {
     return [];
   }
@@ -142,6 +142,17 @@ function CitationCard({ citation }) {
   );
 }
 
+// ── Run step ──────────────────────────────────────────────────
+// The step the agent is on right now, as named by its AG-UI STEP_STARTED event.
+function RunStep({ name }) {
+  return (
+    <div className="acf-step" role="status">
+      <img src="/logo-128.png" alt="" className="acf-loading__logo" aria-hidden="true" />
+      <span className="acf-loading__text">{name}</span>
+    </div>
+  );
+}
+
 // ── Message ───────────────────────────────────────────────────
 function Message({ msg, focusFatherId }) {
   if (msg.role === 'user') {
@@ -155,8 +166,7 @@ function Message({ msg, focusFatherId }) {
   if (msg.loading) {
     return (
       <div className="acf-msg acf-msg--father acf-msg--loading">
-        <img src="/logo-128.png" alt="" className="acf-loading__logo" aria-hidden="true" />
-        <span className="acf-loading__text">The Fathers are reflecting…</span>
+        <RunStep name={msg.step ?? 'Asking the Fathers…'} />
       </div>
     );
   }
@@ -169,7 +179,7 @@ function Message({ msg, focusFatherId }) {
     );
   }
 
-  const { answer = '', citations = [], scripture = [], suggestedFollowUps = [], streaming } = msg;
+  const { answer = '', citations = [], scripture = [], suggestedFollowUps = [], streaming, step } = msg;
   const paragraphs = answer.split('\n\n');
   const linked = new Set();
 
@@ -185,6 +195,9 @@ function Message({ msg, focusFatherId }) {
           </p>
         ))}
       </div>
+
+      {/* Steps that run after the prose: gathering and verifying citations */}
+      {step && !streaming && <RunStep name={step} />}
 
       {citations.length > 0 && (
         <div className="acf-msg__citations">
@@ -227,6 +240,7 @@ export default function AskAFather() {
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+  const threadIdRef = useRef(null);  // AG-UI thread: one per conversation
   const location = useLocation();
 
   const fatherId = location.pathname.match(/^\/fathers\/([^/]+)$/)?.[1];
@@ -277,12 +291,20 @@ export default function AskAFather() {
     ));
 
     try {
-      const res = await fetch('/api/ask-father', {
+      // The iOS app is served from capacitor://localhost, so it needs an absolute API URL
+      const res = await fetch(`${import.meta.env.VITE_API_BASE ?? ''}/api/ask-father`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
+        // AG-UI RunAgentInput. The agent answers one question at a time, so
+        // only that message is sent.
         body: JSON.stringify({
-          question: question.trim(),
-          pageContext: pageCtx,
+          threadId: (threadIdRef.current ??= `thread-${userMsg.id}`),
+          runId: `run-${userMsg.id}`,
+          messages: [{ id: String(userMsg.id), role: 'user', content: userMsg.text }],
+          tools: [],
+          context: [],
+          state: {},
+          forwardedProps: { pageContext: pageCtx },
         }),
       });
 
@@ -293,7 +315,7 @@ export default function AskAFather() {
         return;
       }
 
-      // Consume the Server-Sent Events stream
+      // Consume the AG-UI event stream (Server-Sent Events)
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buf = '';
@@ -312,22 +334,24 @@ export default function AskAFather() {
           let payload;
           try { payload = JSON.parse(dataLine.slice(5).trim()); } catch { continue; }
 
-          if (payload.type === 'delta') {
-            answer += payload.text;
+          if (payload.type === 'STEP_STARTED') {
+            update({ step: payload.stepName });
+          } else if (payload.type === 'STEP_FINISHED') {
+            update({ step: null });
+          } else if (payload.type === 'TEXT_MESSAGE_CONTENT') {
+            answer += payload.delta;
             update({ loading: false, streaming: true, answer });
-          } else if (payload.type === 'meta') {
-            update({
-              citations: payload.citations,
-              scripture: payload.scripture,
-              suggestedFollowUps: payload.suggestedFollowUps,
-            });
-          } else if (payload.type === 'error') {
-            update({ loading: false, streaming: false, error: payload.error });
+          } else if (payload.type === 'TEXT_MESSAGE_END') {
+            update({ streaming: false });
+          } else if (payload.type === 'CUSTOM' && payload.name === 'references') {
+            update(payload.value);
+          } else if (payload.type === 'RUN_ERROR') {
+            update({ loading: false, streaming: false, error: payload.message });
           }
         }
       }
 
-      update({ loading: false, streaming: false });
+      update({ loading: false, streaming: false, step: null });
       if (!open) setHasUnread(true);
     } catch {
       update({ loading: false, streaming: false, error: 'Could not connect. Please check your connection and try again.' });
@@ -454,7 +478,7 @@ export default function AskAFather() {
         </form>
 
         {!isEmpty && (
-          <button className="acf-new-btn" onClick={() => setMessages([])}>
+          <button className="acf-new-btn" onClick={() => { setMessages([]); threadIdRef.current = null; }}>
             + New conversation
           </button>
         )}
