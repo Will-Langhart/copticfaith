@@ -8,8 +8,12 @@
  *     so `main` (and production) keeps working until the graph is deployed and
  *     the env var is set in Vercel. Setting the env var flips the cutover.
  *
- * Both modes stream the same SSE contract the AskAFather widget consumes:
- *   {type:'delta'} · {type:'status'} · {type:'meta'} · {type:'done'} · {type:'error'}
+ * Both modes describe a run with the same internal events
+ *   {type:'status'} · {type:'delta'} · {type:'meta'} · {type:'error'} · {type:'done'}
+ * which reach the client as an AG-UI event stream (https://docs.ag-ui.com) when
+ * the request body is an AG-UI RunAgentInput ({threadId, runId, messages, …}).
+ * A body of {question, pageContext} gets the internal events as-is: the
+ * contract of clients built before AG-UI, such as installed iOS apps.
  *
  * Env:
  *   LANGGRAPH_API_URL    e.g. https://<deployment>.us.langgraph.app  (omit to use fallback)
@@ -17,6 +21,8 @@
  *   LANGGRAPH_ASSISTANT  graph id (default "abba")
  *   ANTHROPIC_API_KEY    required by the fallback mode
  */
+
+import { randomUUID } from 'node:crypto';
 
 export const config = { maxDuration: 60 };
 
@@ -45,6 +51,71 @@ function sseHeaders(res) {
   res.flushHeaders?.();
 }
 
+// ── AG-UI event stream ──────────────────────────────────────
+// Returns a send() that takes the internal events and writes them as AG-UI:
+//   status → STEP_STARTED (closing the step before it)
+//   delta  → TEXT_MESSAGE_START once, then TEXT_MESSAGE_CONTENT
+//   meta   → CUSTOM "references"
+//   error  → RUN_ERROR (ends the run; nothing follows it)
+//   done   → RUN_FINISHED
+function aguiEncoder(write, { threadId, runId }) {
+  const messageId = randomUUID();
+  let step = null;
+  let textOpen = false;
+  let failed = false;
+
+  const endText = () => {
+    if (textOpen) write({ type: 'TEXT_MESSAGE_END', messageId });
+    textOpen = false;
+  };
+  const endStep = () => {
+    if (step) write({ type: 'STEP_FINISHED', stepName: step });
+    step = null;
+  };
+
+  write({ type: 'RUN_STARTED', threadId, runId });
+
+  return (evt) => {
+    if (failed) return;
+    if (evt.type === 'delta') {
+      if (!textOpen) write({ type: 'TEXT_MESSAGE_START', messageId, role: 'assistant' });
+      textOpen = true;
+      write({ type: 'TEXT_MESSAGE_CONTENT', messageId, delta: evt.text });
+      return;
+    }
+    endText();
+    if (evt.type === 'status') {
+      endStep();
+      step = evt.text;
+      write({ type: 'STEP_STARTED', stepName: step });
+    } else if (evt.type === 'meta') {
+      write({
+        type: 'CUSTOM',
+        name: 'references',
+        value: {
+          citations: evt.citations,
+          scripture: evt.scripture,
+          suggestedFollowUps: evt.suggestedFollowUps,
+        },
+      });
+    } else if (evt.type === 'error') {
+      endStep();
+      failed = true;
+      write({ type: 'RUN_ERROR', message: evt.error });
+    } else if (evt.type === 'done') {
+      endStep();
+      write({ type: 'RUN_FINISHED', threadId, runId });
+    }
+  };
+}
+
+/** Start the SSE response. `run` is set for AG-UI clients, null for older ones. */
+function openStream(res, run) {
+  sseHeaders(res);
+  const write = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
+  return run ? aguiEncoder(write, run) : write;
+}
+
 const STAGE_TONES = {
   curious:    'VISITOR STAGE: Just Curious. Speak gently with no jargon. Compare to familiar Protestant or general Christian concepts. Do not assume prior knowledge of Orthodoxy. Keep it warm and inviting.',
   exploring:  'VISITOR STAGE: Seriously Exploring. This person is studying the faith critically. Use theological depth, cite specific Fathers and works, be honest and direct about where Coptic Orthodoxy differs from Protestantism.',
@@ -59,7 +130,7 @@ const STAGE_TONES = {
 // (e.g. "lc_run--<uuid>" vs "run--<uuid>"); normalize to the uuid to map them.
 const normId = (id) => (id || '').split('--').pop();
 
-async function forwardToGraph(res, { question, pageContext, journeyStage }) {
+async function forwardToGraph(res, { question, pageContext, journeyStage, run }) {
   const API = process.env.LANGGRAPH_API_URL.replace(/\/$/, '');
   const headers = { 'content-type': 'application/json' };
   if (process.env.LANGGRAPH_API_KEY) headers['x-api-key'] = process.env.LANGGRAPH_API_KEY;
@@ -90,8 +161,7 @@ async function forwardToGraph(res, { question, pageContext, journeyStage }) {
     return res.status(502).json({ error: 'Could not reach the service. Please try again.' });
   }
 
-  sseHeaders(res);
-  const send = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
+  const send = openStream(res, run);
 
   const reader = upstream.body.getReader();
   const decoder = new TextDecoder();
@@ -135,6 +205,7 @@ async function forwardToGraph(res, { question, pageContext, journeyStage }) {
         });
       }
     } else if (event === 'error') {
+      console.error('abba run error:', dataStr);
       send({ type: 'error', error: 'The connection was interrupted. Please try again.' });
     }
   };
@@ -257,7 +328,7 @@ ${FATHERS_CONTEXT}`;
 
 const META_DELIM = '⟦META⟧';
 
-async function askAnthropicDirect(res, { question, pageContext, journeyStage }) {
+async function askAnthropicDirect(res, { question, pageContext, journeyStage, run }) {
   if (!process.env.ANTHROPIC_API_KEY) {
     console.error('ANTHROPIC_API_KEY not set');
     return res.status(500).json({ error: 'Server configuration error.' });
@@ -278,7 +349,7 @@ async function askAnthropicDirect(res, { question, pageContext, journeyStage }) 
         'content-type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-5-5',
         max_tokens: 1200,
         stream: true,
         system: SYSTEM_PROMPT,
@@ -296,8 +367,7 @@ async function askAnthropicDirect(res, { question, pageContext, journeyStage }) 
     return res.status(502).json({ error: 'Could not reach the API. Please try again.' });
   }
 
-  sseHeaders(res);
-  const send = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
+  const send = openStream(res, run);
 
   const reader = anthropicRes.body.getReader();
   const decoder = new TextDecoder();
@@ -382,7 +452,14 @@ export default async function handler(req, res) {
     return res.status(429).json({ error: 'Too many questions — please wait a moment before asking again.' });
   }
 
-  const { question, pageContext, journeyStage } = req.body ?? {};
+  const body = req.body ?? {};
+  // AG-UI clients send a RunAgentInput: the question is the last user message.
+  const run = Array.isArray(body.messages)
+    ? { threadId: body.threadId ?? randomUUID(), runId: body.runId ?? randomUUID() }
+    : null;
+  const { question, pageContext, journeyStage } = run
+    ? { ...body.forwardedProps, question: body.messages.findLast((m) => m?.role === 'user')?.content }
+    : body;
   if (!question || typeof question !== 'string' || !question.trim()) {
     return res.status(400).json({ error: 'Please ask a question.' });
   }
@@ -390,7 +467,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Question too long. Please keep it under 500 characters.' });
   }
 
-  const payload = { question, pageContext, journeyStage };
+  const payload = { question, pageContext, journeyStage, run };
   return process.env.LANGGRAPH_API_URL
     ? forwardToGraph(res, payload)
     : askAnthropicDirect(res, payload);

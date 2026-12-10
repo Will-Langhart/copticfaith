@@ -14,7 +14,7 @@ def _path(env: str, default: str) -> Path:
 
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 
-SYNTH_MODEL = os.getenv("SYNTH_MODEL", "claude-sonnet-4-5")
+SYNTH_MODEL = os.getenv("SYNTH_MODEL", "claude-sonnet-5-5")
 META_MODEL = os.getenv("META_MODEL", "claude-haiku-4-5-20251001")
 
 # Pinecone (integrated inference — embeddings happen server-side)

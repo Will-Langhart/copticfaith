@@ -421,6 +421,13 @@
   padding: 0.75rem 0;
 }
 
+/* The agent's current step: logo + label, alone while waiting or under the prose */
+.acf-step {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
 .acf-loading__cross {
   color: var(--color-gold);
   font-size: 1.1rem;
