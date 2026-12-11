@@ -1,15 +1,13 @@
 /**
  * Vercel Serverless Function — /api/ask-father
  *
- * Two modes, chosen at request time:
- *   • LANGGRAPH_API_URL set  → thin, low-latency streaming proxy to the Abba
- *     LangGraph deployment (grounded, self-verifying pipeline). If the graph
- *     is unreachable or fails before writing any of the answer, the request
- *     is answered by the fallback mode instead, without citation cards: only
- *     the graph can verify a quotation.
- *   • LANGGRAPH_API_URL unset → fallback to the original direct-Anthropic bot,
- *     so `main` (and production) keeps working until the graph is deployed and
- *     the env var is set in Vercel. Setting the env var flips the cutover.
+ * Two modes:
+ *   • Graph  → forwards the question to the Abba graph service (api/abba.py:
+ *     the grounded, self-verifying LangGraph pipeline) and relays its stream.
+ *   • Direct → asks Claude directly, with a short summary of the Fathers as
+ *     context. Used when no graph service is configured, and whenever the
+ *     graph is unreachable or fails before writing any of the answer; such
+ *     answers carry no citation cards, since only the graph verifies quotes.
  *
  * Both modes describe a run with the same internal events
  *   {type:'status'} · {type:'delta'} · {type:'meta'} · {type:'error'} · {type:'done'}
@@ -19,10 +17,10 @@
  * contract of clients built before AG-UI, such as installed iOS apps.
  *
  * Env:
- *   LANGGRAPH_API_URL    e.g. https://<deployment>.us.langgraph.app  (omit to use fallback)
- *   LANGGRAPH_API_KEY    LangSmith API key for the deployment
- *   LANGGRAPH_ASSISTANT  graph id (default "abba")
- *   ANTHROPIC_API_KEY    required by the fallback mode
+ *   ABBA_URL           graph service URL. Defaults to /api/abba on this deployment
+ *                      when running on Vercel; unset elsewhere means direct mode.
+ *   ABBA_INTERNAL_KEY  shared secret the graph service requires
+ *   ANTHROPIC_API_KEY  required by the direct mode
  */
 
 import { randomUUID } from 'node:crypto';
@@ -126,35 +124,33 @@ const STAGE_TONES = {
 };
 
 // ─────────────────────────────────────────────────────────────
-// Mode A — LangGraph proxy
+// Graph mode — relay the Abba graph service
 // ─────────────────────────────────────────────────────────────
 
-// LangGraph message ids and metadata keys share a uuid after a "--" prefix
-// (e.g. "lc_run--<uuid>" vs "run--<uuid>"); normalize to the uuid to map them.
-const normId = (id) => (id || '').split('--').pop();
+/** Where the graph service lives, or null when there is none (direct mode). */
+function graphUrl(req) {
+  if (process.env.ABBA_URL) return process.env.ABBA_URL;
+  return process.env.VERCEL ? `https://${req.headers.host}/api/abba` : null;
+}
 
 async function forwardToGraph(res, payload) {
-  const { question, pageContext, journeyStage, history, run, signal } = payload;
+  const { question, pageContext, journeyStage, history, run, signal, url } = payload;
   // The graph cannot answer: let the direct mode do it, on the open stream if there is one.
   const answerDirectly = (send) => askAnthropicDirect(res, { ...payload, unverified: true }, send);
-  const API = process.env.LANGGRAPH_API_URL.replace(/\/$/, '');
-  const headers = { 'content-type': 'application/json' };
-  if (process.env.LANGGRAPH_API_KEY) headers['x-api-key'] = process.env.LANGGRAPH_API_KEY;
 
   let upstream;
   try {
-    upstream = await fetch(`${API}/runs/stream`, {
+    upstream = await fetch(url, {
       method: 'POST',
-      headers,
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${process.env.ABBA_INTERNAL_KEY ?? ''}`,
+      },
       body: JSON.stringify({
-        assistant_id: process.env.LANGGRAPH_ASSISTANT || 'abba',
-        input: {
-          question: question.trim(),
-          page_context: pageContext ?? null,
-          journey_stage: journeyStage ?? null,
-          history,
-        },
-        stream_mode: ['messages', 'custom'],
+        question: question.trim(),
+        page_context: pageContext ?? null,
+        journey_stage: journeyStage ?? null,
+        history,
       }),
       signal,
     });
@@ -166,87 +162,42 @@ async function forwardToGraph(res, payload) {
 
   if (!upstream.ok || !upstream.body) {
     const detail = await upstream.text().catch(() => '');
-    console.error('abba upstream error:', upstream.status, detail);
+    console.error('abba upstream error:', upstream.status, detail.slice(0, 500));
     return answerDirectly();
   }
 
   const send = openStream(res, run);
-
   const reader = upstream.body.getReader();
   const decoder = new TextDecoder();
   let buf = '';
-  const nodeById = new Map();  // normalized msg id → langgraph node
-  const sentLen = new Map();   // normalized msg id → chars already forwarded
-  let runFailed = false;
-
-  const handleEvent = (event, dataStr) => {
-    if (!dataStr) return;
-    let data;
-    try { data = JSON.parse(dataStr); } catch { return; }
-
-    if (event === 'messages/metadata') {
-      for (const [key, val] of Object.entries(data)) {
-        const node = val?.metadata?.langgraph_node;
-        if (node) nodeById.set(normId(key), node);
-      }
-    } else if (event === 'messages/partial') {
-      const msg = Array.isArray(data) ? data[0] : data;
-      if (!msg) return;
-      const id = normId(msg.id);
-      if (nodeById.get(id) !== 'synthesize') return;  // ignore the meta node's tool-call message
-      let text = msg.content;
-      if (Array.isArray(text)) text = text.map((b) => (typeof b === 'string' ? b : b?.text || '')).join('');
-      if (typeof text !== 'string') return;
-      text = text.replace(/^\s*#{1,6}\s+/, '');  // strip a stray leading markdown heading (defensive)
-      const prev = sentLen.get(id) || 0;
-      if (text.length > prev) {
-        send({ type: 'delta', text: text.slice(prev) });  // partials are cumulative → forward the diff
-        sentLen.set(id, text.length);
-      }
-    } else if (event === 'custom') {
-      if (data.kind === 'status') {
-        send({ type: 'status', text: data.text });
-      } else if (data.kind === 'meta') {
-        send({
-          type: 'meta',
-          citations: data.citations || [],
-          scripture: data.scripture || [],
-          suggestedFollowUps: data.followups || [],
-        });
-      }
-    } else if (event === 'error') {
-      console.error('abba run error:', dataStr);
-      runFailed = true;
-    }
-  };
+  let wroteText = false;
+  let outcome = null;  // 'done' | 'error'; still null if the stream just stops
 
   try {
-    while (true) {
+    while (!outcome) {
       const { done, value } = await reader.read();
       if (done) break;
       buf += decoder.decode(value, { stream: true });
-      const blocks = buf.split(/\r?\n\r?\n/);  // LangGraph uses CRLF event separators
+      const blocks = buf.split('\n\n');
       buf = blocks.pop() ?? '';
       for (const block of blocks) {
-        let event = 'message';
-        const dataLines = [];
-        for (const line of block.split(/\r?\n/)) {
-          if (line.startsWith('event:')) event = line.slice(6).trim();
-          else if (line.startsWith('data:')) dataLines.push(line.slice(5).replace(/^ /, ''));
-        }
-        handleEvent(event, dataLines.join('\n'));
+        if (!block.startsWith('data:')) continue;
+        let evt;
+        try { evt = JSON.parse(block.slice(5)); } catch { continue; }
+        // The service speaks this file's internal events, so they pass straight through.
+        if (evt.type === 'done' || evt.type === 'error') { outcome = evt.type; break; }
+        if (evt.type === 'delta') wroteText = true;
+        send(evt);
       }
-      if (runFailed) break;
     }
   } catch (err) {
     if (signal.aborted) return res.end();
     console.error('abba stream error:', err);
-    runFailed = true;
   }
 
-  if (runFailed) {
+  if (outcome !== 'done') {
     reader.cancel().catch(() => {});
-    if (sentLen.size === 0) return answerDirectly(send);
+    if (!wroteText) return answerDirectly(send);
     send({ type: 'error', error: 'The answer was cut off. Please try again.' });
     return res.end();
   }
@@ -255,7 +206,7 @@ async function forwardToGraph(res, payload) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Mode B — direct Anthropic fallback (original behavior)
+// Direct mode — ask Claude without the graph
 // ─────────────────────────────────────────────────────────────
 
 const FATHERS_CONTEXT = `
@@ -510,8 +461,7 @@ export default async function handler(req, res) {
   const abort = new AbortController();
   res.on('close', () => abort.abort());
 
-  const payload = { question, pageContext, journeyStage, history, run, signal: abort.signal };
-  return process.env.LANGGRAPH_API_URL
-    ? forwardToGraph(res, payload)
-    : askAnthropicDirect(res, payload);
+  const url = graphUrl(req);
+  const payload = { question, pageContext, journeyStage, history, run, signal: abort.signal, url };
+  return url ? forwardToGraph(res, payload) : askAnthropicDirect(res, payload);
 }

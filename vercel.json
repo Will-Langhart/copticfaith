@@ -3,6 +3,12 @@
   "outputDirectory": "dist",
   "framework": "vite",
   "trailingSlash": false,
+  "functions": {
+    "api/abba.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{src/**,public/**,dist/**,ios/**,services/**,scripts/**,node_modules/**,brag-output/**,abba/.venv/**,abba/.langgraph_api/**,abba/.chroma/**}"
+    }
+  },
   "rewrites": [
     {
       "source": "/:page(sacraments|baptism|chrismation|eucharist|confession|unction|matrimony|holy-orders|salvation|fathers|church-history|intercession-of-saints|saints-calendar|daily-readings|books|reading-list|scripture-index|glossary|faq|contact)",

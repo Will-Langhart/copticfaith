@@ -1,4 +1,4 @@
-"""The LangGraph pipeline — deployed on LangGraph Platform.
+"""The LangGraph pipeline — served by the Vercel Function api/abba.py.
 
     retrieve → synthesize → meta → verify → END
 
@@ -6,9 +6,9 @@ A follow-up question ("what was his most famous book?") arrives with the earlier
 messages in `history`; `retrieve` first rewrites it to stand alone so the search
 and the citation step see whom it is about.
 
-Streaming is LangGraph-native (no custom server):
+Streaming is LangGraph-native:
   - the pastoral answer streams as LLM tokens (stream_mode="messages") from the
-    `synthesize` node; the proxy filters to messages where langgraph_node ==
+    `synthesize` node; api/abba.py filters to messages where langgraph_node ==
     "synthesize".
   - status pings and the final citation payload go on the "custom" channel via
     get_stream_writer().
@@ -398,5 +398,5 @@ def build_graph():
     return g.compile()
 
 
-# LangGraph Platform / CLI entry point (see langgraph.json).
+# Imported by api/abba.py; also the `langgraph dev` entry point (see langgraph.json).
 graph = build_graph()

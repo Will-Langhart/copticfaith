@@ -1,0 +1,7 @@
+# Python dependencies of the Vercel Function api/abba.py (the Abba graph service).
+langgraph>=1.2,<2
+langchain-anthropic>=1.0,<2
+langchain-core>=1.0,<2
+pinecone>=9,<10
+python-dotenv>=1.0
+starlette>=1.0,<2
