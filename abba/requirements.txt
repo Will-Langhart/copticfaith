@@ -1,6 +1,5 @@
-langgraph>=0.2.50
+# Local development: the service's dependencies, plus a server to run it and
+# the LangGraph CLI for `langgraph dev` (LangGraph Studio).
+-r ../requirements.txt
+uvicorn>=0.30
 langgraph-cli[inmem]>=0.1.55
-langchain-anthropic>=0.2
-langchain-core>=0.3
-pinecone>=5.4
-python-dotenv>=1.0
