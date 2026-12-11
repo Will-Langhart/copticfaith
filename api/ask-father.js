@@ -3,7 +3,10 @@
  *
  * Two modes, chosen at request time:
  *   • LANGGRAPH_API_URL set  → thin, low-latency streaming proxy to the Abba
- *     LangGraph deployment (grounded, self-verifying pipeline).
+ *     LangGraph deployment (grounded, self-verifying pipeline). If the graph
+ *     is unreachable or fails before writing any of the answer, the request
+ *     is answered by the fallback mode instead, without citation cards: only
+ *     the graph can verify a quotation.
  *   • LANGGRAPH_API_URL unset → fallback to the original direct-Anthropic bot,
  *     so `main` (and production) keeps working until the graph is deployed and
  *     the env var is set in Vercel. Setting the env var flips the cutover.
@@ -130,7 +133,10 @@ const STAGE_TONES = {
 // (e.g. "lc_run--<uuid>" vs "run--<uuid>"); normalize to the uuid to map them.
 const normId = (id) => (id || '').split('--').pop();
 
-async function forwardToGraph(res, { question, pageContext, journeyStage, run }) {
+async function forwardToGraph(res, payload) {
+  const { question, pageContext, journeyStage, history, run, signal } = payload;
+  // The graph cannot answer: let the direct mode do it, on the open stream if there is one.
+  const answerDirectly = (send) => askAnthropicDirect(res, { ...payload, unverified: true }, send);
   const API = process.env.LANGGRAPH_API_URL.replace(/\/$/, '');
   const headers = { 'content-type': 'application/json' };
   if (process.env.LANGGRAPH_API_KEY) headers['x-api-key'] = process.env.LANGGRAPH_API_KEY;
@@ -146,19 +152,22 @@ async function forwardToGraph(res, { question, pageContext, journeyStage, run })
           question: question.trim(),
           page_context: pageContext ?? null,
           journey_stage: journeyStage ?? null,
+          history,
         },
         stream_mode: ['messages', 'custom'],
       }),
+      signal,
     });
   } catch (err) {
+    if (signal.aborted) return res.end();
     console.error('abba fetch error:', err);
-    return res.status(502).json({ error: 'Could not reach the service. Please try again.' });
+    return answerDirectly();
   }
 
   if (!upstream.ok || !upstream.body) {
     const detail = await upstream.text().catch(() => '');
     console.error('abba upstream error:', upstream.status, detail);
-    return res.status(502).json({ error: 'Could not reach the service. Please try again.' });
+    return answerDirectly();
   }
 
   const send = openStream(res, run);
@@ -168,6 +177,7 @@ async function forwardToGraph(res, { question, pageContext, journeyStage, run })
   let buf = '';
   const nodeById = new Map();  // normalized msg id → langgraph node
   const sentLen = new Map();   // normalized msg id → chars already forwarded
+  let runFailed = false;
 
   const handleEvent = (event, dataStr) => {
     if (!dataStr) return;
@@ -206,7 +216,7 @@ async function forwardToGraph(res, { question, pageContext, journeyStage, run })
       }
     } else if (event === 'error') {
       console.error('abba run error:', dataStr);
-      send({ type: 'error', error: 'The connection was interrupted. Please try again.' });
+      runFailed = true;
     }
   };
 
@@ -226,14 +236,22 @@ async function forwardToGraph(res, { question, pageContext, journeyStage, run })
         }
         handleEvent(event, dataLines.join('\n'));
       }
+      if (runFailed) break;
     }
-    send({ type: 'done' });
-    res.end();
   } catch (err) {
+    if (signal.aborted) return res.end();
     console.error('abba stream error:', err);
-    send({ type: 'error', error: 'The connection was interrupted. Please try again.' });
-    res.end();
+    runFailed = true;
   }
+
+  if (runFailed) {
+    reader.cancel().catch(() => {});
+    if (sentLen.size === 0) return answerDirectly(send);
+    send({ type: 'error', error: 'The answer was cut off. Please try again.' });
+    return res.end();
+  }
+  send({ type: 'done' });
+  res.end();
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -328,10 +346,18 @@ ${FATHERS_CONTEXT}`;
 
 const META_DELIM = '⟦META⟧';
 
-async function askAnthropicDirect(res, { question, pageContext, journeyStage, run }) {
+// `send` is the already-open stream when the graph mode hands a request over;
+// `unverified` then withholds citation cards, since nothing has checked the quotes.
+async function askAnthropicDirect(res, { question, pageContext, journeyStage, history, run, signal, unverified }, send) {
+  const fail = (status, error) => {
+    if (!send) return res.status(status).json({ error });
+    send({ type: 'error', error });
+    res.end();
+  };
+
   if (!process.env.ANTHROPIC_API_KEY) {
     console.error('ANTHROPIC_API_KEY not set');
-    return res.status(500).json({ error: 'Server configuration error.' });
+    return fail(500, 'Server configuration error.');
   }
 
   const stageTone = STAGE_TONES[journeyStage] ?? '';
@@ -351,23 +377,28 @@ async function askAnthropicDirect(res, { question, pageContext, journeyStage, ru
       body: JSON.stringify({
         model: 'claude-sonnet-5-5',
         max_tokens: 1200,
+        // No thinking before the answer: it delays the first word and spends
+        // max_tokens, which cut answers off before the ⟦META⟧ block.
+        thinking: { type: 'between_tools' },
         stream: true,
         system: SYSTEM_PROMPT,
-        messages: [{ role: 'user', content: userMessage }],
+        messages: [...history, { role: 'user', content: userMessage }],
       }),
+      signal,
     });
   } catch (err) {
+    if (signal.aborted) return res.end();
     console.error('ask-father fetch error:', err);
-    return res.status(500).json({ error: 'Something went wrong. Please try again.' });
+    return fail(500, 'Something went wrong. Please try again.');
   }
 
   if (!anthropicRes.ok || !anthropicRes.body) {
     const err = await anthropicRes.text().catch(() => '');
     console.error('Anthropic error:', err);
-    return res.status(502).json({ error: 'Could not reach the API. Please try again.' });
+    return fail(502, 'Could not reach the API. Please try again.');
   }
 
-  const send = openStream(res, run);
+  send ??= openStream(res, run);
 
   const reader = anthropicRes.body.getReader();
   const decoder = new TextDecoder();
@@ -418,7 +449,7 @@ async function askAnthropicDirect(res, { question, pageContext, journeyStage, ru
         const meta = JSON.parse(tail);
         send({
           type: 'meta',
-          citations: Array.isArray(meta.citations) ? meta.citations : [],
+          citations: Array.isArray(meta.citations) && !unverified ? meta.citations : [],
           scripture: Array.isArray(meta.scripture) ? meta.scripture : [],
           suggestedFollowUps: Array.isArray(meta.suggestedFollowUps) ? meta.suggestedFollowUps : [],
         });
@@ -430,8 +461,9 @@ async function askAnthropicDirect(res, { question, pageContext, journeyStage, ru
     send({ type: 'done' });
     res.end();
   } catch (err) {
+    if (signal.aborted) return res.end();
     console.error('ask-father stream error:', err);
-    send({ type: 'error', error: 'The connection was interrupted. Please try again.' });
+    send({ type: 'error', error: 'The answer was cut off. Please try again.' });
     res.end();
   }
 }
@@ -467,7 +499,18 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Question too long. Please keep it under 500 characters.' });
   }
 
-  const payload = { question, pageContext, journeyStage, run };
+  // Earlier turns, so a follow-up ("what was his most famous book?") makes sense.
+  const history = (run ? body.messages.slice(0, -1) : [])
+    .filter((m) => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string' && m.content)
+    .slice(-6)
+    .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
+  while (history[0]?.role === 'assistant') history.shift();  // a conversation opens with the visitor
+
+  // Stop paying for an answer nobody is reading: the visitor pressed Stop or left.
+  const abort = new AbortController();
+  res.on('close', () => abort.abort());
+
+  const payload = { question, pageContext, journeyStage, history, run, signal: abort.signal };
   return process.env.LANGGRAPH_API_URL
     ? forwardToGraph(res, payload)
     : askAnthropicDirect(res, payload);

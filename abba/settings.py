@@ -38,6 +38,14 @@ RERANK_CANDIDATES = int(os.getenv("RERANK_CANDIDATES", "24"))
 # Conservative default — rarely fires. TODO: tune to real pinecone-rerank-v0 scores.
 RELEVANCE_FLOOR = float(os.getenv("RELEVANCE_FLOOR", "0.15"))
 
+# Citations: a subject whose retrieved chunk scores at least this is one the
+# answer is "about", so that subject's verified quotes are offered to meta.
+QUOTE_SUBJECT_FLOOR = float(os.getenv("QUOTE_SUBJECT_FLOOR", "0.3"))
+QUOTE_K = int(os.getenv("QUOTE_K", "4"))
+
+# Follow-up questions: how many earlier messages the graph reads.
+HISTORY_MESSAGES = int(os.getenv("HISTORY_MESSAGES", "6"))
+
 # Safety net: if meta proposes no citations but a verified quote was retrieved,
 # surface the top one so the "Fathers Speak" card still populates.
 CITATION_FALLBACK = os.getenv("CITATION_FALLBACK", "true").strip().lower() != "false"
