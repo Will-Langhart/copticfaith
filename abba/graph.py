@@ -2,6 +2,10 @@
 
     retrieve → synthesize → meta → verify → END
 
+A follow-up question ("what was his most famous book?") arrives with the earlier
+messages in `history`; `retrieve` first rewrites it to stand alone so the search
+and the citation step see whom it is about.
+
 Streaming is LangGraph-native (no custom server):
   - the pastoral answer streams as LLM tokens (stream_mode="messages") from the
     `synthesize` node; the proxy filters to messages where langgraph_node ==
@@ -22,7 +26,7 @@ from functools import lru_cache
 from typing import List, Optional, TypedDict
 
 from langchain_anthropic import ChatAnthropic
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, StateGraph
 from pydantic import BaseModel, Field
@@ -36,8 +40,11 @@ class State(TypedDict, total=False):
     question: str
     page_context: Optional[dict]
     journey_stage: Optional[str]
+    history: List[dict]      # earlier messages: {"role": "user" | "assistant", "content": str}
+    standalone: str          # the question rewritten to stand alone, when there is history
     focus_name: Optional[str]
     retrieved: List[dict]
+    quotes: List[dict]       # verified quotes of the subjects the answer is about
     answer: str
     proposed: dict
     citations: List[dict]
@@ -60,13 +67,21 @@ class MetaOut(BaseModel):
 # ── Models (lazy singletons) ──────────────────────────────────
 @lru_cache(maxsize=1)
 def _synth_model() -> ChatAnthropic:
-    return ChatAnthropic(model=settings.SYNTH_MODEL, max_tokens=1200)
+    # Sonnet 5.5 otherwise thinks before answering when it sees fit; that delays the
+    # first word and spends max_tokens, cutting answers short. "between_tools" is
+    # how this model turns that off.
+    return ChatAnthropic(model=settings.SYNTH_MODEL, max_tokens=1200, thinking={"type": "between_tools"})
 
 
 @lru_cache(maxsize=1)
 def _meta_model():
     # Structured output → tool call, so no prose tokens leak into the stream.
     return ChatAnthropic(model=settings.META_MODEL, max_tokens=700).with_structured_output(MetaOut)
+
+
+@lru_cache(maxsize=1)
+def _rewrite_model() -> ChatAnthropic:
+    return ChatAnthropic(model=settings.META_MODEL, max_tokens=150)
 
 
 # ── Prompts ───────────────────────────────────────────────────
@@ -90,6 +105,13 @@ Rules:
 - Name Church Fathers when relevant, but do NOT fabricate direct quotations; a later step attaches verified quotes.
 - Be honest and gentle about where traditions differ. If the sources don't address the question, say so."""
 
+REWRITE_SYSTEM = (
+    "Rewrite the visitor's latest question so it can be understood without the conversation: replace "
+    "pronouns and references ('he', 'that council', 'his book') with the names they refer to. "
+    "Keep it one short question. If it already stands alone, return it unchanged. "
+    "Output only the question — never answer it."
+)
+
 META_SYSTEM = (
     "You extract supporting citations, relevant scripture, and follow-up questions. "
     "Cite ONLY quotations from the provided verified-quotes list, copied verbatim — never invent or paraphrase a quote."
@@ -107,8 +129,20 @@ def _context_block(retrieved: List[dict]) -> str:
     return "\n\n".join(lines)
 
 
+def _citable(state: State) -> List[dict]:
+    """Verified quotes meta may cite: those of the answer's subjects, then any
+    that retrieval itself ranked as relevant."""
+    out, seen = [], set()
+    for r in state.get("quotes", []) + state.get("retrieved", []):
+        relevant = r in state.get("quotes", []) or r.get("score", 0.0) >= settings.QUOTE_SUBJECT_FLOOR
+        if r.get("verified") and relevant and r["chunk_id"] not in seen:
+            seen.add(r["chunk_id"])
+            out.append(r)
+    return out
+
+
 def _verified_quotes_block(retrieved: List[dict]) -> str:
-    """The verified quotes present in the retrieved set — meta cites only from these."""
+    """The quotes meta cites from, numbered."""
     lines, n = [], 0
     for r in retrieved:
         if not r.get("verified"):
@@ -151,25 +185,62 @@ def _merge(focused: List[dict], general: List[dict], k: int) -> List[dict]:
 
 
 # ── Nodes ─────────────────────────────────────────────────────
-def _search(question: str, k: int, subject_ids: Optional[List[str]] = None) -> List[dict]:
+def _search(question: str, k: int, subject_ids: Optional[List[str]] = None, verified_only: bool = False) -> List[dict]:
     # Runs in a worker thread — keeps the Pinecone HTTP call off the event loop.
-    return get_retriever().search(question, k, subject_ids)
+    return get_retriever().search(question, k, subject_ids, verified_only)
+
+
+def _history(state: State) -> List[dict]:
+    """The last few earlier messages, well-formed ones only (the client sends them)."""
+    msgs = [
+        m for m in state.get("history") or []
+        if isinstance(m, dict) and m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)
+    ]
+    return msgs[-settings.HISTORY_MESSAGES:]
+
+
+async def _standalone(question: str, history: List[dict]) -> str:
+    transcript = "\n".join(f"{m['role'].upper()}: {m['content'][:600]}" for m in history)
+    msg = await _rewrite_model().ainvoke([
+        SystemMessage(REWRITE_SYSTEM),
+        HumanMessage(f"CONVERSATION:\n{transcript}\n\nLATEST QUESTION: {question}"),
+    ])
+    text = msg.content if isinstance(msg.content, str) else ""
+    return text.strip() or question
+
+
+async def _subject_quotes(question: str, retrieved: List[dict]) -> List[dict]:
+    """Verified quotes of the subjects the retrieved sources are strongly about."""
+    ids = []
+    for r in retrieved:
+        sid = r.get("subject_id")
+        if sid and sid not in ids and r.get("score", 0.0) >= settings.QUOTE_SUBJECT_FLOOR:
+            ids.append(sid)
+    if not ids:
+        return []
+    return await asyncio.to_thread(_search, question, settings.QUOTE_K, ids[:3], True)
 
 
 async def retrieve(state: State) -> dict:
     get_stream_writer()({"kind": "status", "text": "Searching the Fathers…"})
     question = state["question"]
+    out = {}
+    if history := _history(state):
+        question = out["standalone"] = await _standalone(question, history)
+
     fid = _focus_father_id(state)
     if not fid:
-        return {"retrieved": await asyncio.to_thread(_search, question, settings.TOP_K)}
+        retrieved = await asyncio.to_thread(_search, question, settings.TOP_K)
+    else:
+        focused, general = await asyncio.gather(
+            asyncio.to_thread(_search, question, FOCUS_K, [fid, *FATHER_ALIASES.get(fid, [])]),
+            asyncio.to_thread(_search, question, settings.TOP_K),
+        )
+        # Name comes from the index, not the client, so it is safe to put in the prompt.
+        out["focus_name"] = next((h["subject_name"] for h in focused if h.get("subject_name")), None)
+        retrieved = _merge(focused, general, settings.TOP_K)
 
-    focused, general = await asyncio.gather(
-        asyncio.to_thread(_search, question, FOCUS_K, [fid, *FATHER_ALIASES.get(fid, [])]),
-        asyncio.to_thread(_search, question, settings.TOP_K),
-    )
-    # Name comes from the index, not the client, so it is safe to put in the prompt.
-    focus_name = next((h["subject_name"] for h in focused if h.get("subject_name")), None)
-    return {"retrieved": _merge(focused, general, settings.TOP_K), "focus_name": focus_name}
+    return {**out, "retrieved": retrieved, "quotes": await _subject_quotes(question, retrieved)}
 
 
 async def synthesize(state: State) -> dict:
@@ -203,17 +274,21 @@ async def synthesize(state: State) -> dict:
         + f"SOURCES:\n{_context_block(retrieved)}\n\n"
         + f"QUESTION: {state['question']}"
     )
+    earlier = [
+        (HumanMessage if m["role"] == "user" else AIMessage)(m["content"][:2000])
+        for m in _history(state)
+    ]
     # Tokens stream automatically to the "messages" channel during this call.
-    msg = await _synth_model().ainvoke([SystemMessage(SYNTH_SYSTEM), HumanMessage(user)])
+    msg = await _synth_model().ainvoke([SystemMessage(SYNTH_SYSTEM), *earlier, HumanMessage(user)])
     return {"answer": msg.content if isinstance(msg.content, str) else str(msg.content)}
 
 
 async def meta(state: State) -> dict:
     get_stream_writer()({"kind": "status", "text": "Gathering citations…"})
     retrieved = state.get("retrieved", [])
-    quotes_block = _verified_quotes_block(retrieved) or "(none available — return no citations)"
+    quotes_block = _verified_quotes_block(_citable(state)) or "(none available — return no citations)"
     user = (
-        f"QUESTION: {state['question']}\n\n"
+        f"QUESTION: {state.get('standalone') or state['question']}\n\n"
         f"ANSWER GIVEN:\n{state.get('answer', '')}\n\n"
         "QUOTES YOU MAY CITE (copy the text verbatim; choose the 1-3 most relevant to the answer; "
         f"if none genuinely fit, return no citations):\n{quotes_block}\n\n"
@@ -243,9 +318,9 @@ async def verify(state: State) -> dict:
                 "work": match.get("source", ""),
             })
 
-    # Fallback: meta proposed nothing citable but a verified quote was retrieved — surface the top one.
+    # Fallback: meta proposed nothing but there is a relevant verified quote — surface the top one.
     if settings.CITATION_FALLBACK and not citations:
-        if fb := _fallback_citation(state.get("retrieved", [])):
+        if fb := _fallback_citation(_citable(state)):
             citations.append(fb)
 
     scripture = [s for s in proposed.get("scripture", []) if _looks_like_ref(s)][:3]

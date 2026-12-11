@@ -103,8 +103,10 @@ const STORAGE_KEY = 'ask-father-messages';
 function loadMessages() {
   try {
     const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '[]');
-    // Drop anything left mid-flight by a navigation.
-    return saved.filter(m => !m.loading).map(m => ({ ...m, streaming: false, step: null }));
+    // Drop anything left mid-flight by a navigation; an answer caught mid-stream was cut off.
+    return saved.filter(m => !m.loading).map(m => ({
+      ...m, streaming: false, step: null, interrupted: m.interrupted || !!m.streaming,
+    }));
   } catch {
     return [];
   }
@@ -171,10 +173,16 @@ function Message({ msg, focusFatherId }) {
     );
   }
 
+  // Asks the same question again, in place of this message
+  const retry = msg.question && (
+    <button className="acf-msg__retry" data-retry={msg.id}>Try again</button>
+  );
+
   if (msg.error) {
     return (
       <div className="acf-msg acf-msg--error">
         <p>{msg.error}</p>
+        {retry}
       </div>
     );
   }
@@ -198,6 +206,10 @@ function Message({ msg, focusFatherId }) {
 
       {/* Steps that run after the prose: gathering and verifying citations */}
       {step && !streaming && <RunStep name={step} />}
+
+      {msg.interrupted && (
+        <p className="acf-msg__cutoff">This answer was cut off before it finished. {retry}</p>
+      )}
 
       {citations.length > 0 && (
         <div className="acf-msg__citations">
@@ -238,9 +250,11 @@ export default function AskAFather() {
   const [loading, setLoading] = useState(false);
   const [hasUnread, setHasUnread] = useState(false);
 
-  const messagesEndRef = useRef(null);
+  const messagesRef = useRef(null);
+  const stickToBottomRef = useRef(true);  // false once the reader scrolls up
   const inputRef = useRef(null);
   const threadIdRef = useRef(null);  // AG-UI thread: one per conversation
+  const abortRef = useRef(null);     // stops the answer in flight
   const location = useLocation();
 
   const fatherId = location.pathname.match(/^\/fathers\/([^/]+)$/)?.[1];
@@ -251,7 +265,10 @@ export default function AskAFather() {
   const suggestions = pageCtx?.suggestions ?? DEFAULT_SUGGESTIONS;
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Follow the answer as it streams, unless the reader has scrolled up to read.
+    const el = messagesRef.current;
+    // Instant, not the list's smooth scroll: mid-animation positions would read as scrolling up.
+    if (el && stickToBottomRef.current) el.scrollTo({ top: el.scrollHeight, behavior: 'instant' });
     try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages)); } catch { /* storage unavailable */ }
   }, [messages]);
 
@@ -275,15 +292,23 @@ export default function AskAFather() {
     return () => window.removeEventListener('keydown', handler);
   }, []);
 
-  const ask = useCallback(async (question) => {
+  // `history` is the conversation the question follows: all of it, or, for a
+  // retry, all but the failed exchange.
+  const ask = useCallback(async (question, history = messages) => {
     if (!question.trim() || loading) return;
 
     const userMsg = { role: 'user', text: question.trim(), id: Date.now() };
-    const loadingMsg = { role: 'father', loading: true, id: Date.now() + 1 };
+    const loadingMsg = { role: 'father', loading: true, id: Date.now() + 1, question: userMsg.text };
 
-    setMessages(prev => [...prev, userMsg, loadingMsg]);
+    setMessages([...history, userMsg, loadingMsg]);
     setInput('');
     setLoading(true);
+    stickToBottomRef.current = true;
+
+    const abort = new AbortController();
+    abortRef.current = abort;
+    let answer = '';
+    let finished = false;  // the run ended on its own terms: RUN_FINISHED or RUN_ERROR
 
     // Merge a partial update into the in-flight father message
     const update = patch => setMessages(prev => prev.map(m =>
@@ -295,12 +320,15 @@ export default function AskAFather() {
       const res = await fetch(`${import.meta.env.VITE_API_BASE ?? ''}/api/ask-father`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        // AG-UI RunAgentInput. The agent answers one question at a time, so
-        // only that message is sent.
+        signal: abort.signal,
+        // AG-UI RunAgentInput: the conversation so far, ending with this question.
         body: JSON.stringify({
           threadId: (threadIdRef.current ??= `thread-${userMsg.id}`),
           runId: `run-${userMsg.id}`,
-          messages: [{ id: String(userMsg.id), role: 'user', content: userMsg.text }],
+          messages: [...history, userMsg].flatMap(m => {
+            if (m.role === 'user') return [{ id: String(m.id), role: 'user', content: m.text }];
+            return m.answer && !m.error ? [{ id: String(m.id), role: 'assistant', content: m.answer }] : [];
+          }),
           tools: [],
           context: [],
           state: {},
@@ -319,7 +347,6 @@ export default function AskAFather() {
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buf = '';
-      let answer = '';
 
       while (true) {
         const { done, value } = await reader.read();
@@ -345,34 +372,48 @@ export default function AskAFather() {
             update({ streaming: false });
           } else if (payload.type === 'CUSTOM' && payload.name === 'references') {
             update(payload.value);
+          } else if (payload.type === 'RUN_FINISHED') {
+            finished = true;
           } else if (payload.type === 'RUN_ERROR') {
+            finished = true;
             update({ loading: false, streaming: false, error: payload.message });
           }
         }
       }
 
-      update({ loading: false, streaming: false, step: null });
+      update({ loading: false, streaming: false, step: null, interrupted: !finished });
       if (!open) setHasUnread(true);
     } catch {
-      update({ loading: false, streaming: false, error: 'Could not connect. Please check your connection and try again.' });
+      if (!abort.signal.aborted) {
+        update({ loading: false, streaming: false, step: null, error: 'Could not connect. Please check your connection and try again.' });
+      } else if (answer) {
+        update({ loading: false, streaming: false, step: null });  // stopped: keep what was written
+      } else {
+        setMessages(prev => prev.filter(m => m.id !== loadingMsg.id));
+      }
     } finally {
       setLoading(false);
     }
-  }, [loading, pageCtx, open]);
+  }, [loading, messages, pageCtx, open]);
 
   function handleSubmit(e) {
     e.preventDefault();
     ask(input);
   }
 
-  function handleFollowUp(e) {
+  function handleMessageClick(e) {
     const q = e.target.closest('[data-question]')?.dataset.question;
-    if (q) ask(q);
+    if (q) return ask(q);
+
+    const retryId = e.target.closest('[data-retry]')?.dataset.retry;
+    const i = messages.findIndex(m => String(m.id) === retryId);
+    // Ask again without the failed answer and the question above it
+    if (i > 0) ask(messages[i].question, messages.filter((_, j) => j !== i && j !== i - 1));
   }
 
-  function handleSuggestion(q) {
-    setInput(q);
-    setTimeout(() => inputRef.current?.focus(), 50);
+  function handleScroll(e) {
+    const el = e.currentTarget;
+    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
   }
 
   const isEmpty = messages.length === 0;
@@ -424,7 +465,7 @@ export default function AskAFather() {
         )}
 
         {/* Messages */}
-        <div className="acf-messages" onClick={handleFollowUp}>
+        <div className="acf-messages" ref={messagesRef} onClick={handleMessageClick} onScroll={handleScroll}>
           {isEmpty ? (
             <div className="acf-welcome">
               <p className="acf-welcome__ornament" aria-hidden="true">✦</p>
@@ -433,7 +474,7 @@ export default function AskAFather() {
               </p>
               <div className="acf-suggestions">
                 {suggestions.map((s, i) => (
-                  <button key={i} className="acf-suggestion" onClick={() => handleSuggestion(s)}>
+                  <button key={i} className="acf-suggestion" onClick={() => ask(s)}>
                     {s}
                   </button>
                 ))}
@@ -445,7 +486,6 @@ export default function AskAFather() {
           ) : (
             messages.map(msg => <Message key={msg.id} msg={msg} focusFatherId={pageCtx?.father_id} />)
           )}
-          <div ref={messagesEndRef} />
         </div>
 
         {/* Input */}
@@ -464,17 +504,25 @@ export default function AskAFather() {
             disabled={loading}
             aria-label="Your question"
           />
-          <button
-            className="acf-submit"
-            type="submit"
-            disabled={loading || !input.trim()}
-            aria-label="Send question"
-          >
-            {loading
-              ? <span className="acf-submit__spinner" aria-hidden="true" />
-              : <span aria-hidden="true">↑</span>
-            }
-          </button>
+          {loading ? (
+            <button
+              className="acf-submit"
+              type="button"
+              onClick={() => abortRef.current?.abort()}
+              aria-label="Stop answering"
+            >
+              <span className="acf-submit__stop" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              className="acf-submit"
+              type="submit"
+              disabled={!input.trim()}
+              aria-label="Send question"
+            >
+              <span aria-hidden="true">↑</span>
+            </button>
+          )}
         </form>
 
         {!isEmpty && (

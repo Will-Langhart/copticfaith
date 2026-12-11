@@ -18,12 +18,26 @@ class Retriever:
         self._pc = Pinecone(api_key=settings.PINECONE_API_KEY)
         self._index = self._pc.Index(settings.PINECONE_INDEX)
 
-    def search(self, query: str, k: int = settings.TOP_K, subject_ids: list[str] | None = None) -> list[dict]:
-        """Top-k chunks for `query`; `subject_ids` restricts results to those subjects."""
+    def search(
+        self,
+        query: str,
+        k: int = settings.TOP_K,
+        subject_ids: list[str] | None = None,
+        verified_only: bool = False,
+    ) -> list[dict]:
+        """Top-k chunks for `query`; `subject_ids` restricts results to those subjects.
+
+        `verified_only` returns verified quotes alone, several per subject.
+        """
         candidates = max(settings.RERANK_CANDIDATES, k)
         q = {"inputs": {"text": query}, "top_k": candidates}
+        filters = {}
         if subject_ids:
-            q["filter"] = {"subject_id": {"$in": subject_ids}}
+            filters["subject_id"] = {"$in": subject_ids}
+        if verified_only:
+            filters["verified"] = {"$eq": True}
+        if filters:
+            q["filter"] = filters
         res = self._index.search(
             namespace=settings.PINECONE_NAMESPACE,
             query=q,
@@ -46,7 +60,8 @@ class Retriever:
                 "text": f.get("text", ""),
                 "score": h.get("_score", h.get("score_", 0.0)),
             })
-        return _dedup(out, k)
+        # Quotes share a (subject, type) key, so dedup would keep one per Father.
+        return out[:k] if verified_only else _dedup(out, k)
 
 
 def _dedup(hits: list[dict], k: int) -> list[dict]:
