@@ -63,13 +63,17 @@ function Sources({ answer }) {
 }
 
 // ── Page ──────────────────────────────────────────────────────
+const RAIL_KEY = 'ask-rail';
+const isWide = () => window.matchMedia('(min-width: 900px)').matches;
+
 export default function AskPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { hash } = useLocation();
   const [fatherId, setFatherId] = useState(() => getFatherByID(params.get('father'))?.id ?? '');
   const [input, setInput] = useState('');
-  const [railOpen, setRailOpen] = useState(false);
+  // Open on a wide screen unless the reader collapsed it; a phone starts with it closed
+  const [railOpen, setRailOpen] = useState(() => isWide() && localStorage.getItem(RAIL_KEY) !== 'closed');
 
   const threadRef = useRef(null);
   const stickToBottomRef = useRef(true);  // false once the reader scrolls up
@@ -125,16 +129,21 @@ export default function AskPage() {
     stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
   }
 
+  function toggleRail() {
+    localStorage.setItem(RAIL_KEY, railOpen ? 'closed' : 'open');
+    setRailOpen(!railOpen);
+  }
+
   function open(id) {
     chat.select(id);
-    setRailOpen(false);
+    if (!isWide()) setRailOpen(false);  // on a phone the list covers the thread
     stickToBottomRef.current = true;
     inputRef.current?.focus();
   }
 
   return (
     <PageShell flush footer={false} drawer={false}>
-      <div className="ask-page acf-palette">
+      <div className={`ask-page acf-palette${railOpen ? ' ask-page--rail' : ''}`}>
         <aside className={`ask-rail${railOpen ? ' ask-rail--open' : ''}`} aria-label="Conversations">
           <button className="ask-rail__new" onClick={() => open(null)}>New conversation</button>
 
@@ -179,7 +188,7 @@ export default function AskPage() {
         <section className="ask-main" aria-label="Conversation">
           <button
             className="ask-main__rail-toggle"
-            onClick={() => setRailOpen(o => !o)}
+            onClick={toggleRail}
             aria-expanded={railOpen}
           >
             {railOpen ? 'Hide conversations' : 'Conversations'}

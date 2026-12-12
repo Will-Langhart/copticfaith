@@ -304,25 +304,27 @@
 /* ── Wider screens: the rail sits beside the thread ───── */
 @media (min-width: 900px) {
   .ask-page {
-    grid-template-columns: 17rem minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
   }
 
+  .ask-page--rail {
+    grid-template-columns: 17rem minmax(0, 1fr);
+  }
+
   .ask-rail {
-    display: flex;
     max-height: none;
     border-bottom: none;
     border-right: 1px solid var(--color-divider);
-  }
-
-  .ask-main__rail-toggle {
-    display: none;
   }
 }
 
 /* ── Widest: sources get their own column, so the latest answer drops its inline copy ── */
 @media (min-width: 1200px) {
   .ask-page {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+
+  .ask-page--rail {
     grid-template-columns: 17rem minmax(0, 1fr) 22rem;
   }
 

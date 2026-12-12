@@ -66,3 +66,17 @@ test('a question from the Explore page, or an old /ask link, opens in the chat',
   await expect(page).toHaveURL(/\/\?father=athanasius$/);
   await expect(page.getByLabel('Ask one Father')).toHaveValue('athanasius');
 });
+
+test('the conversations sidebar collapses and stays collapsed', async ({ page }) => {
+  await page.goto('/');
+  const rail = page.getByRole('complementary', { name: 'Conversations' });
+  const toggle = page.locator('.ask-main__rail-toggle');
+  await expect(toggle).toBeVisible();  // the page has loaded
+  if (!(await rail.isVisible())) await toggle.click();  // a phone starts with it closed
+  await expect(rail).toBeVisible();
+  await toggle.click();
+  await expect(rail).toBeHidden();
+  await page.reload();
+  await expect(page.locator('.ask-welcome')).toBeVisible();
+  await expect(rail).toBeHidden();
+});
