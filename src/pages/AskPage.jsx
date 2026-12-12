@@ -63,13 +63,26 @@ function Sources({ answer }) {
 }
 
 // ── Page ──────────────────────────────────────────────────────
+function SidebarIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <path d="M9 4v16" />
+    </svg>
+  );
+}
+
+const RAIL_KEY = 'ask-rail';
+const isWide = () => window.matchMedia('(min-width: 900px)').matches;
+
 export default function AskPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { hash } = useLocation();
   const [fatherId, setFatherId] = useState(() => getFatherByID(params.get('father'))?.id ?? '');
   const [input, setInput] = useState('');
-  const [railOpen, setRailOpen] = useState(false);
+  // Open on a wide screen unless the reader collapsed it; a phone starts with it closed
+  const [railOpen, setRailOpen] = useState(() => isWide() && localStorage.getItem(RAIL_KEY) !== 'closed');
 
   const threadRef = useRef(null);
   const stickToBottomRef = useRef(true);  // false once the reader scrolls up
@@ -125,18 +138,46 @@ export default function AskPage() {
     stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
   }
 
+  function toggleRail() {
+    localStorage.setItem(RAIL_KEY, railOpen ? 'closed' : 'open');
+    setRailOpen(!railOpen);
+  }
+
   function open(id) {
     chat.select(id);
-    setRailOpen(false);
+    if (!isWide()) setRailOpen(false);  // on a phone the list covers the thread
     stickToBottomRef.current = true;
     inputRef.current?.focus();
   }
 
   return (
     <PageShell flush footer={false} drawer={false}>
-      <div className="ask-page acf-palette">
+      <div className={`ask-page acf-palette${railOpen ? ' ask-page--rail' : ''}`}>
         <aside className={`ask-rail${railOpen ? ' ask-rail--open' : ''}`} aria-label="Conversations">
-          <button className="ask-rail__new" onClick={() => open(null)}>New conversation</button>
+          <div className="ask-rail__top">
+            <button
+              className="ask-rail__icon-btn"
+              onClick={toggleRail}
+              aria-expanded={railOpen}
+              aria-label={railOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+              title={railOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+            >
+              <SidebarIcon />
+            </button>
+            {railOpen ? (
+              <button className="ask-rail__new" onClick={() => open(null)}>New conversation</button>
+            ) : (
+              <button
+                className="ask-rail__icon-btn"
+                onClick={() => open(null)}
+                aria-label="New conversation"
+                title="New conversation"
+              >
+                <span aria-hidden="true">+</span>
+              </button>
+            )}
+          </div>
+          {railOpen && (<>
 
           <label className="ask-rail__label" htmlFor="ask-father-select">Ask one Father</label>
           <select
@@ -174,12 +215,13 @@ export default function AskPage() {
               ))}
             </ul>
           )}
+          </>)}
         </aside>
 
         <section className="ask-main" aria-label="Conversation">
           <button
             className="ask-main__rail-toggle"
-            onClick={() => setRailOpen(o => !o)}
+            onClick={toggleRail}
             aria-expanded={railOpen}
           >
             {railOpen ? 'Hide conversations' : 'Conversations'}
