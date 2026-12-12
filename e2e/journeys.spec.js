@@ -64,19 +64,29 @@ test('a question from the Explore page, or an old /ask link, opens in the chat',
 
   await page.goto('/ask?father=athanasius');
   await expect(page).toHaveURL(/\/\?father=athanasius$/);
-  await expect(page.getByLabel('Ask one Father')).toHaveValue('athanasius');
+  await expect(page.locator('.ask-composer__focus')).toContainText('Athanasius');
 });
 
-test('the conversations sidebar collapses and stays collapsed', async ({ page }) => {
+test('the conversations sidebar collapses and stays collapsed', async ({ page, isMobile }) => {
   await page.goto('/');
-  const rail = page.getByRole('complementary', { name: 'Conversations' });
-  const toggle = page.locator('.ask-main__rail-toggle');
-  await expect(toggle).toBeVisible();  // the page has loaded
-  if (!(await rail.isVisible())) await toggle.click();  // a phone starts with it closed
-  await expect(rail).toBeVisible();
-  await toggle.click();
-  await expect(rail).toBeHidden();
+  const list = page.getByLabel('Ask one Father');
+  if (isMobile) {
+    // A phone starts with it closed, behind a toggle above the thread
+    await page.getByRole('button', { name: 'Conversations' }).click();
+  }
+  await expect(list).toBeVisible();
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await expect(list).toBeHidden();
+  if (!isMobile) {
+    // Collapsed on a wide screen, a strip keeps expand and new-conversation buttons
+    await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'New conversation' })).toBeVisible();
+  }
   await page.reload();
   await expect(page.locator('.ask-welcome')).toBeVisible();
-  await expect(rail).toBeHidden();
+  await expect(list).toBeHidden();
+  if (!isMobile) {
+    await page.getByRole('button', { name: 'Expand sidebar' }).click();
+    await expect(list).toBeVisible();
+  }
 });
