@@ -11,7 +11,7 @@
   },
   "rewrites": [
     {
-      "source": "/:page(sacraments|baptism|chrismation|eucharist|confession|unction|matrimony|holy-orders|salvation|fathers|church-history|intercession-of-saints|saints-calendar|daily-readings|books|reading-list|scripture-index|glossary|faq|contact)",
+      "source": "/:page(ask|explore|the-ancient-faith|sacraments|baptism|chrismation|eucharist|confession|unction|matrimony|holy-orders|salvation|fathers|church-history|intercession-of-saints|saints-calendar|daily-readings|books|reading-list|scripture-index|glossary|faq|contact)",
       "destination": "/index.html"
     },
     {

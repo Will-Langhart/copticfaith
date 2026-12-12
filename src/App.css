@@ -905,6 +905,10 @@
 }
 
 .search-result__btn {
+  display: block;
+  box-sizing: border-box;
+  color: inherit;
+  text-decoration: none;
   width: 100%;
   background: none;
   border: none;
@@ -939,6 +943,7 @@
 .search-result__badge--father    { background: rgba(69, 69, 200, 0.15); color: var(--color-blue-light); }
 .search-result__badge--body      { background: rgba(244, 240, 230, 0.1); color: var(--color-text-muted); }
 .search-result__badge--note      { background: rgba(244, 240, 230, 0.1); color: var(--color-text-muted); }
+.search-result__badge--page      { background: rgba(232, 170, 0, 0.1); color: var(--color-gold); }
 
 .search-result__section {
   font-size: 0.75rem;
@@ -1039,6 +1044,13 @@
   }
 }
 
+/* On a phone the logo, search, theme and menu buttons leave it no room. */
+@media (max-width: 480px) {
+  .page-shell__header .fast-badge {
+    display: none;
+  }
+}
+
 /* Likewise beside the inner pages' nav until there's room for the longest name. */
 @media (min-width: 1280px) and (max-width: 1399px) {
   .page-shell__header .fast-badge {
@@ -1110,6 +1122,21 @@
 .page-shell__main {
   flex: 1;
   padding-top: calc(var(--header-height) + 2rem);
+}
+
+.page-shell__main--flush {
+  padding-top: 0;
+}
+
+.page-hero {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 2.5rem) clamp(1rem, 4vw, 2rem) clamp(1rem, 3vw, 2rem);
+  text-align: center;
+}
+
+.page-hero__title {
+  margin: 0;
 }
 
 .page-shell__footer {
@@ -2176,21 +2203,6 @@
   font-weight: 600;
   color: var(--color-gold);
   font-family: var(--font-heading);
-}
-
-.pps-load-bar {
-  height: 2px;
-  background: rgba(232, 170, 0, 0.1);
-  border-radius: 1px;
-  overflow: hidden;
-  margin-bottom: 1rem;
-}
-
-.pps-load-bar__fill {
-  height: 100%;
-  background: var(--color-gold);
-  border-radius: 1px;
-  transition: width 0.3s ease;
 }
 
 .pps-search {

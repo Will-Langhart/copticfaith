@@ -6,6 +6,16 @@
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://copticfaith.app/explore</loc>
+    <lastmod>2026-12-10</lastmod>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://copticfaith.app/the-ancient-faith</loc>
+    <lastmod>2026-12-10</lastmod>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://copticfaith.app/sacraments</loc>
     <lastmod>2026-08-05</lastmod>
     <priority>0.8</priority>

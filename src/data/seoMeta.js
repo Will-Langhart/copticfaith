@@ -20,6 +20,16 @@ const ROUTES = {
     title: SITE.defaultTitle,
     description: SITE.defaultDescription,
   },
+  '/explore': {
+    title: 'Explore the Coptic Orthodox Faith — CopticFaith',
+    description:
+      "Today's readings and saints, a daily reflection from the Fathers, and the library: the sacraments, salvation, Church history and more.",
+  },
+  '/the-ancient-faith': {
+    title: 'The Ancient Faith, Once Delivered to the Saints — CopticFaith',
+    description:
+      'The Biblical and historical case for Coptic Orthodoxy in eleven parts — Scripture, Protestant scholarship, and primary sources, for Protestant readers.',
+  },
   '/sacraments': {
     title: 'The Seven Holy Mysteries — CopticFaith',
     description:

@@ -2,6 +2,8 @@
 :root {
   --color-bg: #0a0e17;
   --color-bg-elevated: #0f1420;
+  --color-surface: #16161e;
+  --color-border: #2a2a3a;
   --color-text: #f5f0e6;
   --color-text-muted: #c4bcac;
   --color-gold: #e8aa00;
