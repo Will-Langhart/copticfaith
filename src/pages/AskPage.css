@@ -27,7 +27,34 @@
   display: flex;
 }
 
+.ask-rail__top {
+  display: flex;
+  flex-direction: row;
+  gap: 0.5rem;
+}
+
+.ask-rail__icon-btn {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ask-rail__icon-btn:hover {
+  color: var(--color-gold);
+  border-color: var(--color-gold);
+}
+
 .ask-rail__new {
+  flex: 1;
   min-height: 44px;
   border: 1px solid var(--color-gold);
   border-radius: 10px;
@@ -304,15 +331,24 @@
 /* ── Wider screens: the rail sits beside the thread ───── */
 @media (min-width: 900px) {
   .ask-page {
-    grid-template-columns: 17rem minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: 4.75rem minmax(0, 1fr);
   }
 
+  .ask-page--rail {
+    grid-template-columns: 17rem minmax(0, 1fr);
+  }
+
+  /* Collapsed, the rail stays as a slim strip of icon buttons */
   .ask-rail {
     display: flex;
     max-height: none;
     border-bottom: none;
     border-right: 1px solid var(--color-divider);
+  }
+
+  .ask-rail:not(.ask-rail--open) .ask-rail__top {
+    flex-direction: column;
   }
 
   .ask-main__rail-toggle {
@@ -323,6 +359,10 @@
 /* ── Widest: sources get their own column, so the latest answer drops its inline copy ── */
 @media (min-width: 1200px) {
   .ask-page {
+    grid-template-columns: 4.75rem minmax(0, 1fr) 22rem;
+  }
+
+  .ask-page--rail {
     grid-template-columns: 17rem minmax(0, 1fr) 22rem;
   }
 
