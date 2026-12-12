@@ -29,3 +29,9 @@ dist-ssr
 .env.local
 .env.*.local
 .env.production
+.env*
+
+# Playwright
+test-results
+playwright-report
+.playwright-mcp

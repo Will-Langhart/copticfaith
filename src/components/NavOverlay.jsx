@@ -34,6 +34,8 @@ export default function NavOverlay({ isOpen, sections, activeId, onClose, onSele
       </nav>
 
       <div className="nav-overlay__pages">
+        <Link to="/" onClick={onClose} className="nav-overlay__page-link nav-overlay__page-link--highlight">Ask a Church Father</Link>
+        <Link to="/explore" onClick={onClose} className="nav-overlay__page-link">Explore</Link>
         <p className="nav-overlay__section-label">The Seven Holy Mysteries</p>
         <Link to="/sacraments" onClick={onClose} className="nav-overlay__page-link nav-overlay__page-link--highlight">All Seven Mysteries (Overview)</Link>
         <Link to="/baptism" onClick={onClose} className="nav-overlay__page-link">I. Holy Baptism</Link>
@@ -47,6 +49,7 @@ export default function NavOverlay({ isOpen, sections, activeId, onClose, onSele
         <Link to="/daily-readings" onClick={onClose} className="nav-overlay__page-link">Daily Readings</Link>
         <Link to="/saints-calendar" onClick={onClose} className="nav-overlay__page-link">Saints Calendar (Synaxarium)</Link>
         <p className="nav-overlay__section-label">Deep Dives</p>
+        <Link to="/the-ancient-faith" onClick={onClose} className="nav-overlay__page-link">The Ancient Faith (essay)</Link>
         <Link to="/salvation" onClick={onClose} className="nav-overlay__page-link">Salvation</Link>
         <Link to="/church-history" onClick={onClose} className="nav-overlay__page-link">Church History</Link>
         <Link to="/fathers" onClick={onClose} className="nav-overlay__page-link nav-overlay__page-link--fathers">The Fathers</Link>

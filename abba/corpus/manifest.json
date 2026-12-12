@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-08-08T02:07:59.010Z",
-  "totalChunks": 362,
+  "generatedAt": "2026-12-11T03:39:20.243Z",
+  "totalChunks": 670,
   "verifiedQuotes": 69,
   "byType": {
     "father_bio": 16,
@@ -11,13 +11,15 @@
     "saint": 53,
     "saint_quote": 53,
     "scripture": 69,
-    "lectionary_feast": 23,
+    "lectionary_feast": 17,
     "lectionary_weekly": 7,
-    "reading": 32
+    "reading": 32,
+    "page": 267,
+    "essay": 47
   },
   "charStats": {
-    "total": 87823,
-    "avg": 243,
+    "total": 259501,
+    "avg": 387,
     "max": 1402
   },
   "schema": "id, type, title, text, source, verified, metadata"

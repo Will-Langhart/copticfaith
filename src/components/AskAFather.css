@@ -69,6 +69,20 @@
   }
 }
 
+/* ── Palette ──────────────────────────────────────────── */
+.acf-palette {
+  /* The chat's own palette. Text, raised surfaces and gold are R, G, B triples
+     so rules can set their own opacity: rgba(var(--acf-ink), 0.5). */
+  --acf-bg: #0f1420;
+  --acf-ink: 245, 240, 230;
+  --acf-tint: 255, 255, 255;
+  --acf-gold: 232, 170, 0;
+  --acf-error: #f08080;
+  --acf-shadow: rgba(0, 0, 0, 0.6);
+  --acf-on-gold: #0a0e17;      /* icon on the gold send button */
+  --acf-gold-hover: #f0b800;
+}
+
 /* ── Drawer ───────────────────────────────────────────── */
 .acf-drawer {
   position: fixed;
@@ -79,17 +93,6 @@
   max-width: 420px;
   height: 85vh;
   max-height: 680px;
-  /* The drawer's own palette. Text, raised surfaces and gold are R, G, B triples
-     so rules can set their own opacity: rgba(var(--acf-ink), 0.5). */
-  --acf-bg: #0f1420;
-  --acf-ink: 245, 240, 230;
-  --acf-tint: 255, 255, 255;
-  --acf-gold: 232, 170, 0;
-  --acf-error: #f08080;
-  --acf-shadow: rgba(0, 0, 0, 0.6);
-  --acf-on-gold: #0a0e17;      /* icon on the gold send button */
-  --acf-gold-hover: #f0b800;
-
   background: var(--acf-bg);
   border: 1px solid rgba(var(--acf-gold), 0.25);
   border-radius: 1.25rem 1.25rem 0 0;
@@ -111,7 +114,7 @@
   pointer-events: all;
 }
 
-[data-theme="light"] .acf-drawer {
+[data-theme="light"] .acf-palette {
   --acf-bg: #faf7f2;
   --acf-ink: 26, 18, 8;
   --acf-tint: 90, 60, 0;
@@ -126,7 +129,7 @@
 }
 
 /* Secondary text: the dark palette's low-opacity ink is too faint on cream */
-[data-theme="light"] .acf-drawer :is(
+[data-theme="light"] .acf-palette :is(
   .acf-header__subtitle, .acf-header__close, .acf-stage-change, .acf-onboarding__subtitle,
   .acf-stage-card__desc, .acf-welcome__disclaimer, .acf-loading__text, .acf-msg__cutoff,
   .acf-citation__work, .acf-msg__scripture-label, .acf-new-btn

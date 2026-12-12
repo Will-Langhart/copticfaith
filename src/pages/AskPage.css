@@ -1,0 +1,336 @@
+/* ════════════════════════════════════════════════════════
+   / — the full-page Ask a Church Father workspace:
+   conversations · thread · sources
+   ════════════════════════════════════════════════════════ */
+
+.ask-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  /* Fills the screen under the site header; only the thread scrolls */
+  height: calc(100dvh - var(--header-height) - var(--safe-top));
+}
+
+/* ── Conversations rail ───────────────────────────────── */
+.ask-rail {
+  display: none;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: var(--color-bg-elevated);
+  border-bottom: 1px solid var(--color-divider);
+  overflow-y: auto;
+  max-height: 60vh;
+}
+
+.ask-rail--open {
+  display: flex;
+}
+
+.ask-rail__new {
+  min-height: 44px;
+  border: 1px solid var(--color-gold);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-gold);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ask-rail__new:hover {
+  background: rgba(var(--acf-gold), 0.1);
+}
+
+.ask-rail__label {
+  margin: 1rem 0 0;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.ask-rail__select {
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+}
+
+.ask-rail__empty {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.ask-rail__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ask-rail__item {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+
+.ask-rail__item--active {
+  background: rgba(var(--acf-gold), 0.14);
+}
+
+.ask-rail__open {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.ask-rail__delete {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 1.2rem;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.ask-rail__delete:hover {
+  color: var(--acf-error);
+}
+
+/* ── Thread and composer ──────────────────────────────── */
+.ask-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.ask-main__rail-toggle {
+  align-self: flex-start;
+  min-height: 44px;
+  margin: 0.25rem 0.75rem 0;
+  padding: 0 0.75rem;
+  border: none;
+  background: none;
+  color: var(--color-gold);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ask-thread {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ask-thread__inner {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1.5rem clamp(1rem, 4vw, 1.75rem);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.ask-thread .acf-msg__answer p,
+.ask-thread .acf-msg--user .acf-msg__text {
+  font-size: 1rem;
+}
+
+.ask-thread .acf-msg__followup,
+.ask-thread .acf-suggestion {
+  font-size: 0.9rem;
+}
+
+.ask-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: clamp(1rem, 6vh, 4rem) 0 0;
+  text-align: center;
+}
+
+.ask-welcome__title {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 3rem);
+}
+
+.ask-welcome__text {
+  margin: 0;
+  max-width: 34rem;
+  color: var(--color-text-muted);
+}
+
+.ask-welcome__suggestions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.6rem;
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+.ask-welcome__suggestions .acf-suggestion {
+  min-height: 44px;
+}
+
+.ask-composer {
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 44rem;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 0.5rem clamp(1rem, 4vw, 1.75rem) calc(0.75rem + var(--safe-bottom));
+}
+
+.ask-composer__form {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.ask-composer .acf-input {
+  font-size: 1rem;
+}
+
+.ask-composer .acf-submit {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.ask-composer__focus,
+.ask-composer__disclaimer {
+  margin: 0.5rem 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.ask-composer__disclaimer {
+  margin-bottom: 0;
+  text-align: center;
+}
+
+.ask-composer__clear {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-gold);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ── Sources panel ────────────────────────────────────── */
+.ask-sources {
+  display: none;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.5rem 1.25rem;
+  border-left: 1px solid var(--color-divider);
+  overflow-y: auto;
+}
+
+.ask-sources__title {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.ask-sources__group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.ask-sources__label {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.ask-sources__refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.ask-sources__page {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-top: 1px solid var(--color-border);
+  font-weight: 600;
+}
+
+.ask-sources__empty {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--color-text-muted);
+}
+
+/* ── Wider screens: the rail sits beside the thread ───── */
+@media (min-width: 900px) {
+  .ask-page {
+    grid-template-columns: 17rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .ask-rail {
+    display: flex;
+    max-height: none;
+    border-bottom: none;
+    border-right: 1px solid var(--color-divider);
+  }
+
+  .ask-main__rail-toggle {
+    display: none;
+  }
+}
+
+/* ── Widest: sources get their own column, so the latest answer drops its inline copy ── */
+@media (min-width: 1200px) {
+  .ask-page {
+    grid-template-columns: 17rem minmax(0, 1fr) 22rem;
+  }
+
+  .ask-sources {
+    display: flex;
+  }
+
+  .ask-thread .acf-msg--father:last-child :is(.acf-msg__citations, .acf-msg__scripture) {
+    display: none;
+  }
+}

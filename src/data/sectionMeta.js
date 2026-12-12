@@ -1,3 +1,6 @@
+// Where the long essay ("The Ancient Faith") lives; its sections are #anchors on this page.
+export const ESSAY_PATH = '/the-ancient-faith';
+
 // Reading times estimated at 200 wpm for dense theological text
 export const SECTIONS = [
   { id: 'hero',       title: 'Home',                                              wordCount: 80,   readingMinutes: 1  },

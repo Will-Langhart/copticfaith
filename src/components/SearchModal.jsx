@@ -1,28 +1,47 @@
-import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import SEARCH_DATA from '../data/searchData';
+import { ESSAY_PATH } from '../data/sectionMeta';
 
 let fuseInstance = null;
 let fusePromise = null;
 
+// The essay's hand-written records plus the generated record of every library
+// page (scripts/build-search-index.mjs); the index is fetched on first use.
 async function getFuse() {
   if (fuseInstance) return fuseInstance;
   if (!fusePromise) {
-    fusePromise = import('fuse.js').then(({ default: Fuse }) => {
-      fuseInstance = new Fuse(SEARCH_DATA, {
-        keys: [
-          { name: 'heading', weight: 3 },
-          { name: 'text', weight: 2 },
-          { name: 'sectionTitle', weight: 1 },
-        ],
-        threshold: 0.35,
-        includeMatches: true,
-        minMatchCharLength: 2,
+    fusePromise = Promise.all([import('fuse.js'), import('../data/siteSearchIndex.json')])
+      .then(([{ default: Fuse }, { default: pages }]) => {
+        const records = [
+          ...SEARCH_DATA.map(r => ({ ...r, path: ESSAY_PATH })),
+          ...pages.map(r => ({ ...r, type: 'page', sectionTitle: r.pageTitle })),
+        ];
+        fuseInstance = new Fuse(records, {
+          keys: [
+            { name: 'heading', weight: 3 },
+            { name: 'text', weight: 2 },
+            { name: 'sectionTitle', weight: 1 },
+          ],
+          threshold: 0.3,
+          ignoreLocation: true,  // match anywhere in a paragraph, not only near its start
+          includeMatches: true,
+          minMatchCharLength: 2,
+        });
+        return fuseInstance;
       });
-      return fuseInstance;
-    });
   }
   return fusePromise;
+}
+
+// Where a result leads. A paragraph on a library page opens that page scrolled
+// to the paragraph, by way of a text fragment; "-" is a separator there, so it
+// is escaped.
+function hrefFor(item) {
+  if (item.sectionId) return `${ESSAY_PATH}#${item.sectionId}`;
+  if (item.id === item.path) return item.path;
+  const start = item.text.split(' ').slice(0, 6).join(' ');
+  return `${item.path}#:~:text=${encodeURIComponent(start).replace(/-/g, '%2D')}`;
 }
 
 function highlight(text, indices) {
@@ -83,6 +102,7 @@ export default function SearchModal({ isOpen, onClose, onNavigate }) {
     father: t('search.type_father'),
     body: t('search.type_body'),
     note: t('search.type_note'),
+    page: t('search.type_page'),
   }[type] || type);
 
   return (
@@ -127,9 +147,14 @@ export default function SearchModal({ isOpen, onClose, onNavigate }) {
                   role="option"
                   aria-selected={false}
                 >
-                  <button
+                  <a
                     className="search-result__btn"
-                    onClick={() => { onClose(); onNavigate(item.sectionId); }}
+                    href={hrefFor(item)}
+                    onClick={(e) => {
+                      onClose();
+                      // On the essay itself, scroll to the section without a page load
+                      if (item.sectionId && onNavigate) { e.preventDefault(); onNavigate(item.sectionId); }
+                    }}
                   >
                     <div className="search-result__meta">
                       <span className={`search-result__badge search-result__badge--${item.type}`}>{typeBadge(item.type)}</span>
@@ -137,7 +162,7 @@ export default function SearchModal({ isOpen, onClose, onNavigate }) {
                     </div>
                     <div className="search-result__heading" dangerouslySetInnerHTML={{ __html: displayHeading }} />
                     <div className="search-result__text" dangerouslySetInnerHTML={{ __html: displayText }} />
-                  </button>
+                  </a>
                 </li>
               );
             })}

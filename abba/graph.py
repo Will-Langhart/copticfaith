@@ -221,6 +221,26 @@ async def _subject_quotes(question: str, retrieved: List[dict]) -> List[dict]:
     return await asyncio.to_thread(_search, question, settings.QUOTE_K, ids[:3], True)
 
 
+async def _topic_quotes(question: str) -> List[dict]:
+    """Verified quotes that bear on the question itself, whoever said them.
+
+    A question about a doctrine ("What is theosis?") retrieves glossary, scripture
+    and page sources, none of which belong to a Father — so without this search
+    no subject is found and no quote is ever offered for citation.
+    """
+    hits = await asyncio.to_thread(_search, question, settings.QUOTE_K, None, True)
+    return [h for h in hits if h.get("score", 0.0) >= settings.QUOTE_SUBJECT_FLOOR]
+
+
+def _merge_quotes(*groups: List[dict]) -> List[dict]:
+    out, seen = [], set()
+    for h in (h for g in groups for h in g):
+        if h["chunk_id"] not in seen:
+            seen.add(h["chunk_id"])
+            out.append(h)
+    return out
+
+
 async def retrieve(state: State) -> dict:
     get_stream_writer()({"kind": "status", "text": "Searching the Fathers…"})
     question = state["question"]
@@ -240,7 +260,8 @@ async def retrieve(state: State) -> dict:
         out["focus_name"] = next((h["subject_name"] for h in focused if h.get("subject_name")), None)
         retrieved = _merge(focused, general, settings.TOP_K)
 
-    return {**out, "retrieved": retrieved, "quotes": await _subject_quotes(question, retrieved)}
+    by_subject, by_topic = await asyncio.gather(_subject_quotes(question, retrieved), _topic_quotes(question))
+    return {**out, "retrieved": retrieved, "quotes": _merge_quotes(by_subject, by_topic)}
 
 
 async def synthesize(state: State) -> dict:

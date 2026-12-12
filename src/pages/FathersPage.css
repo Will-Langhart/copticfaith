@@ -76,7 +76,7 @@
 /* ── Layout: two-column on desktop, stacked on mobile ── */
 .fathers-layout {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   max-width: var(--content-width);
   margin: 0 auto;
@@ -85,7 +85,7 @@
 
 @media (min-width: 900px) {
   .fathers-layout {
-    grid-template-columns: minmax(320px, 420px) 1fr;
+    grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
     gap: 2rem;
     align-items: start;
   }

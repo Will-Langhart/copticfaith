@@ -41,6 +41,7 @@
     "type_father": "Father",
     "type_body": "Text",
     "type_note": "Source",
+    "type_page": "Page",
     "hint": "Press Esc to close"
   },
   "section_nav": {

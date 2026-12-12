@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "test": "node --test \"src/**/*.test.js\"",
     "preview": "vite preview",
-    "build:ios": "VITE_API_BASE=https://copticfaith.app vite build && cap sync ios"
+    "build:ios": "VITE_API_BASE=https://copticfaith.app vite build && cap sync ios",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@capacitor/core": "^8.5.3",
@@ -26,6 +27,7 @@
   "devDependencies": {
     "@capacitor/cli": "^8.5.3",
     "@eslint/js": "^9.39.1",
+    "@playwright/test": "^1.66.0",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",

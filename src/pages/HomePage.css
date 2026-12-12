@@ -1,0 +1,321 @@
+/* ════════════════════════════════════════════════════════
+   Home — the question box leads; today, the library and
+   the essay follow
+   ════════════════════════════════════════════════════════ */
+
+/* ── Hero ─────────────────────────────────────────────── */
+.home-hero {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(3rem, 9vw, 6rem) clamp(1rem, 5vw, 2rem) clamp(2.5rem, 6vw, 4.5rem);
+  /* Dark in both themes: the text sits on the icon */
+  background: #0a0e17;
+  color: var(--color-text);
+}
+
+.home-hero__bg {
+  position: absolute;
+  inset: 0;
+  background: url('/coptic_orthodox_backdrop.png') center 30% / cover no-repeat;
+  opacity: 0.34;
+}
+
+/* Darkens toward the base so the form and the next section meet cleanly */
+.home-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 14, 23, 0.5) 0%, rgba(10, 14, 23, 0.85) 70%, #0a0e17 100%);
+}
+
+.home-hero__inner {
+  position: relative;
+  z-index: 1;
+  max-width: 50rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  text-align: center;
+}
+
+.home-hero__eyebrow {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
+
+.home-hero__title {
+  margin: 0;
+  font-size: clamp(2.4rem, 7vw, 4.25rem);
+  line-height: 1.05;
+}
+
+.home-hero__text {
+  margin: 0;
+  max-width: 38rem;
+  font-size: clamp(1rem, 2.2vw, 1.15rem);
+  color: #d9d2c3;
+}
+
+.home-ask {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0.5rem;
+  padding: 0.6rem 0.6rem 0.6rem 1.25rem;
+  background: #0f1420;
+  border: 1px solid var(--color-gold);
+  border-radius: 1rem;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+}
+
+.home-ask__input {
+  flex: 1;
+  min-width: 0;
+  height: 3rem;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: clamp(1rem, 2.2vw, 1.125rem);
+}
+
+.home-ask__input::placeholder {
+  color: rgba(245, 240, 230, 0.5);
+}
+
+.home-ask:focus-within {
+  box-shadow: 0 0 0 3px rgba(232, 170, 0, 0.3), 0 18px 50px rgba(0, 0, 0, 0.5);
+}
+
+.home-ask__submit {
+  flex-shrink: 0;
+  width: 3rem;
+  height: 3rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 0.75rem;
+  background: var(--color-gold);
+  color: #0a0e17;
+  cursor: pointer;
+}
+
+.home-ask__submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.home-hero__suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.home-hero__suggestion {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.25rem 1.1rem;
+  border: 1px solid rgba(232, 170, 0, 0.45);
+  border-radius: 1.4rem;
+  background: rgba(15, 20, 32, 0.8);
+  color: var(--color-text);
+  font-size: 0.95rem;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.home-hero__suggestion:hover {
+  border-color: var(--color-gold);
+  text-decoration: none;
+}
+
+.home-hero__disclaimer {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+/* ── Sections ─────────────────────────────────────────── */
+.home-section {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: clamp(1.5rem, 4vw, 2.5rem) 0;
+}
+
+.home-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.home-section__title {
+  margin: 0 0 1.25rem;
+}
+
+.home-section__head .home-section__title {
+  margin: 0;
+}
+
+.home-section__aside {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--color-text-muted);
+}
+
+/* ── Today ────────────────────────────────────────────── */
+.home-today {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1.25rem;
+}
+
+.home-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1.6rem;
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-divider);
+  border-radius: 14px;
+  color: var(--color-text);
+  text-decoration: none;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.home-card:hover,
+.home-library__card:hover {
+  border-color: var(--color-gold);
+  transform: translateY(-2px);
+  text-decoration: none;
+}
+
+.home-card--ask {
+  border-color: var(--color-gold);
+  background: color-mix(in srgb, var(--color-gold) 8%, var(--color-bg-elevated));
+}
+
+.home-card__eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
+
+.home-card__title {
+  font-family: var(--font-heading);
+  font-size: 1.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.home-card__title--question {
+  font-style: italic;
+}
+
+.home-card__text {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--color-text-muted);
+}
+
+.home-card__cta {
+  margin-top: auto;
+  padding-top: 0.4rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-gold);
+}
+
+/* ── Library ──────────────────────────────────────────── */
+.home-library {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+
+.home-library__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1.4rem;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  color: var(--color-text);
+  text-decoration: none;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.home-library__title {
+  font-family: var(--font-heading);
+  font-size: 1.45rem;
+  font-weight: 600;
+}
+
+.home-library__text {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--color-text-muted);
+}
+
+/* ── The essay ────────────────────────────────────────── */
+.home-essay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem 2.5rem;
+  padding: clamp(1.5rem, 4vw, 2.25rem) 0;
+  border-top: 1px solid var(--color-divider);
+  border-bottom: 1px solid var(--color-divider);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.home-essay:hover {
+  text-decoration: none;
+}
+
+.home-essay__body {
+  flex: 1 1 26rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.home-essay__title {
+  font-family: var(--font-heading);
+  font-size: clamp(1.6rem, 4vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.home-essay__text {
+  color: var(--color-text-muted);
+}
+
+.home-essay__cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 1.6rem;
+  border-radius: 8px;
+  background: var(--color-gold);
+  color: var(--color-bg);
+  font-weight: 600;
+}

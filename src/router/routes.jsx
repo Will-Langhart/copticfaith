@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, redirect } from 'react-router-dom';
 import RootLayout from '../components/RootLayout';
 
 // After a new deploy, the previously-loaded index.html references chunk
@@ -30,6 +30,9 @@ function lazyWithReload(factory) {
   );
 }
 
+const HomePage         = lazyWithReload(() => import('../pages/HomePage'));
+const AskPage          = lazyWithReload(() => import('../pages/AskPage'));
+// The long essay, "The Ancient Faith"
 const MainPage         = lazyWithReload(() => import('../pages/MainPage'));
 const GlossaryPage     = lazyWithReload(() => import('../pages/GlossaryPage'));
 const ReadingListPage  = lazyWithReload(() => import('../pages/ReadingListPage'));
@@ -74,7 +77,11 @@ export const router = createBrowserRouter([
   {
     element: <RootLayout />,
     children: [
-      { path: '/',               element: withSuspense(MainPage)          },
+      { path: '/',               element: withSuspense(AskPage)           },
+      // The chat used to live at /ask: keep its links (and any ?q= or ?father=) working
+      { path: '/ask',            loader: ({ request }) => redirect(`/${new URL(request.url).search}`) },
+      { path: '/explore',        element: withSuspense(HomePage)          },
+      { path: '/the-ancient-faith', element: withSuspense(MainPage)       },
       { path: '/glossary',       element: withSuspense(GlossaryPage)      },
       { path: '/reading-list',   element: withSuspense(ReadingListPage)   },
       { path: '/faq',            element: withSuspense(FaqPage)           },

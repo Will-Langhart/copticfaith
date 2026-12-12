@@ -10,7 +10,6 @@ import ShareBar from '../components/ShareBar';
 import TableOfContents from '../components/TableOfContents';
 import SearchModal from '../components/SearchModal';
 import AskAFather from '../components/AskAFather';
-import ReflectionOfTheDay from '../components/ReflectionOfTheDay';
 import { SECTIONS } from '../data/sectionMeta';
 
 // Lazy-load section components (hero is inline, not lazy)
@@ -45,6 +44,7 @@ function SectionSkeleton() {
   return <div className="section-skeleton" aria-hidden="true" />;
 }
 
+/** The long essay, "The Ancient Faith", served at ESSAY_PATH. */
 export default function MainPage() {
   const { t } = useTranslation();
   const [headerVisible, setHeaderVisible] = useState(false);
@@ -65,10 +65,18 @@ export default function MainPage() {
     window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   }, []);
 
-  // Scroll to hash on mount
+  // Scroll to hash on mount, once its section (lazy-loaded) is on the page
   useEffect(() => {
     const hash = window.location.hash.slice(1);
-    if (hash) setTimeout(() => scrollTo(hash), 100);
+    if (!hash) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      if (document.getElementById(hash) || ++tries > 30) {
+        clearInterval(timer);
+        scrollTo(hash);
+      }
+    }, 100);
+    return () => clearInterval(timer);
   }, [scrollTo]);
 
   // Scroll tracking
@@ -179,9 +187,6 @@ export default function MainPage() {
           </button>
         </div>
       </section>
-
-      {/* Reflection of the Day — deterministic patristic quote, no cron */}
-      <ReflectionOfTheDay />
 
       {/* Deep-dive topic cards */}
       <section className="deep-dives" aria-label="In-depth topic pages">

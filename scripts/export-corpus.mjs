@@ -16,7 +16,7 @@
  *     id:        stable unique id  "<type>:<slug>[:<index>]"
  *     type:      father_bio | father_teaching | father_quote | father_work |
  *                glossary | saint | saint_quote | scripture |
- *                lectionary_feast | lectionary_weekly | reading
+ *                lectionary_feast | lectionary_weekly | reading | page | essay
  *     title:     human-readable label (for citation display)
  *     text:      the embeddable content (self-contained; names inlined)
  *     source:    provenance string for quotes/works ("" when n/a)
@@ -25,7 +25,7 @@
  *   }
  */
 
-import { writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
@@ -221,6 +221,50 @@ async function exportReadingList() {
   }
 }
 
+// ── LIBRARY PAGES + THE ESSAY ─────────────────────────────────
+// The site's own teaching pages, from the search index that
+// scripts/build-search-index.mjs renders (run that first when pages change).
+// Pages already exported above from their data files are left out.
+const PAGES_FROM_DATA = /^\/(scripture-index|books|reading-list|glossary|fathers(\/.*)?)$/;
+const PAGE_CHUNK_CHARS = 900;
+
+async function exportPages() {
+  const records = JSON.parse(await readFile(resolve(DATA, 'siteSearchIndex.json'), 'utf8'));
+
+  // Consecutive paragraphs under one heading become one chunk, up to PAGE_CHUNK_CHARS.
+  const groups = [];
+  for (const r of records) {
+    if (PAGES_FROM_DATA.test(r.path) || r.id === r.path) continue;
+    const last = groups.at(-1);
+    if (last && last.path === r.path && last.heading === r.heading
+        && last.text.length + r.text.length < PAGE_CHUNK_CHARS) {
+      last.text += ` ${r.text}`;
+    } else {
+      groups.push({ ...r });
+    }
+  }
+  groups.forEach((g, i) => push({
+    id: `page:${g.path.slice(1)}:${i}`,
+    type: 'page',
+    title: `${g.pageTitle} — ${g.heading}`,
+    text: clean(`${g.pageTitle}, ${g.heading}: ${g.text}`),
+    source: `copticfaith.app${g.path}`,
+    metadata: { path: g.path, heading: g.heading },
+  }));
+
+  const { default: ESSAY } = await load('searchData.js');
+  for (const r of ESSAY) {
+    push({
+      id: `essay:${r.id}`,
+      type: 'essay',
+      title: `${r.sectionTitle} — ${r.heading}`,
+      text: clean(`${r.sectionTitle}, ${r.heading}: ${r.text}`),
+      source: 'The Ancient Faith (copticfaith.app/the-ancient-faith)',
+      metadata: { sectionId: r.sectionId },
+    });
+  }
+}
+
 function slug(s) {
   return clean(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
@@ -233,6 +277,7 @@ async function main() {
   await exportScripture();
   await exportLectionary();
   await exportReadingList();
+  await exportPages();
 
   // Guard against duplicate ids (would collide on upsert).
   const seen = new Set();
