@@ -49,10 +49,10 @@ export default function HomePage() {
           <p className="home-hero__eyebrow">
             {[weekday, copticDate, readings.fast].filter(Boolean).join(' · ')}
           </p>
-          <h1 className="home-hero__title">Ask the Fathers of the Church</h1>
+          <h1 className="home-hero__title">In the Words of the Church Fathers</h1>
           <p className="home-hero__text">
-            Bring any question about the Coptic Orthodox faith. Every answer is grounded in Holy
-            Scripture and the writings of the Church Fathers.
+            Ask about the Coptic Orthodox faith and read the answer in the context of the Fathers'
+            own writings and Holy Scripture, with each passage cited.
           </p>
 
           <form className="home-ask" onSubmit={handleSubmit}>

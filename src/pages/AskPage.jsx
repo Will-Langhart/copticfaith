@@ -232,11 +232,11 @@ export default function AskPage() {
               {messages.length === 0 ? (
                 <div className="ask-welcome">
                   <h1 className="ask-welcome__title">
-                    {father ? `Ask ${shortName(father)}` : 'Ask the Fathers of the Church'}
+                    {father ? `Ask ${shortName(father)}` : 'In the Words of the Church Fathers'}
                   </h1>
                   <p className="ask-welcome__text">
-                    Bring any question about the Coptic Orthodox faith. Your answer will be grounded in
-                    Holy Scripture and the writings of the Church Fathers.
+                    Ask about the Coptic Orthodox faith and read the answer in the context of the Fathers'
+                    own writings and Holy Scripture, with each passage cited.
                   </p>
                   <div className="ask-welcome__suggestions">
                     {suggestions.map(s => (
