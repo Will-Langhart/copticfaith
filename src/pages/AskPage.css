@@ -80,17 +80,6 @@
   color: var(--color-text-muted);
 }
 
-.ask-rail__select {
-  min-height: 44px;
-  padding: 0 0.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-family: var(--font-body);
-  font-size: 0.95rem;
-}
-
 .ask-rail__empty {
   margin: 0;
   font-size: 0.85rem;
@@ -253,27 +242,138 @@
   height: 2.75rem;
 }
 
-.ask-composer__focus,
 .ask-composer__disclaimer {
-  margin: 0.5rem 0;
+  margin: 0.5rem 0 0;
   font-size: 0.8rem;
   line-height: 1.5;
   color: var(--color-text-muted);
-}
-
-.ask-composer__disclaimer {
-  margin-bottom: 0;
   text-align: center;
 }
 
-.ask-composer__clear {
-  padding: 0;
+.ask-composer .acf-input {
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.ask-composer__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.ask-composer__count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* No keyboard hint on touch screens, where Enter is the on-screen key */
+@media (hover: none) {
+  .ask-composer__hint { display: none; }
+}
+
+/* ── The Father being asked, above the thread ─────────── */
+.ask-focus {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  /* Lines up with the thread below, inside its side padding */
+  width: calc(100% - 2 * clamp(1rem, 4vw, 1.75rem));
+  max-width: calc(44rem - 2 * clamp(1rem, 4vw, 1.75rem));
+  box-sizing: border-box;
+  margin: 0.75rem auto 0;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid rgba(var(--acf-gold), 0.3);
+  border-radius: 14px;
+  background: rgba(var(--acf-gold), 0.07);
+}
+
+.ask-focus__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.ask-focus__name,
+.ask-focus__meta {
+  margin: 0;
+  line-height: 1.35;
+}
+
+.ask-focus__name {
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.ask-focus__meta {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.ask-focus__clear {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 0.5rem;
   border: none;
   background: none;
   color: var(--color-gold);
-  font: inherit;
-  text-decoration: underline;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 600;
   cursor: pointer;
+}
+
+/* ── Welcome: a question about today, and the Fathers to choose from ── */
+.ask-today {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid rgba(var(--acf-gold), 0.35);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(var(--acf-gold), 0.12), rgba(var(--acf-gold), 0.03));
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.ask-today:hover {
+  border-color: var(--color-gold);
+}
+
+.ask-today__when {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
+
+.ask-today__question {
+  font-family: var(--font-heading);
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.ask-welcome__fathers {
+  width: 100%;
+  margin-top: 1rem;
+}
+
+.ask-welcome__label {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
 }
 
 /* ── Sources panel ────────────────────────────────────── */

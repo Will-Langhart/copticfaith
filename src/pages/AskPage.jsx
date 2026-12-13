@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import PageShell from '../components/PageShell';
 import Message, { CitationCard } from '../components/AskFatherMessage';
+import FatherPicker, { FatherAvatar } from '../components/FatherPicker';
 import {
   DEFAULT_SUGGESTIONS, fatherContext, getFatherByID, shortName, useAskFatherChat,
 } from '../components/askFatherChat';
-import { FATHERS } from '../data/fathers';
+import { getReadingsForDay, questionForDay } from '../data/lectionary';
 import { relatedPages } from '../data/relatedPages';
+import { gregorianToCoptic } from '../data/saints';
 import { ESSAY_PATH, SECTIONS } from '../data/sectionMeta';
 import './AskPage.css';
 
@@ -74,6 +76,19 @@ function SidebarIcon() {
 
 const RAIL_KEY = 'ask-rail';
 const isWide = () => window.matchMedia('(min-width: 900px)').matches;
+const MAX_QUESTION = 500;
+
+/** Today in the Church, as a line of context and a question to ask about it. */
+function today() {
+  const date = new Date();
+  const coptic = gregorianToCoptic(date);
+  const readings = getReadingsForDay(date, coptic.month, coptic.day);
+  const weekday = date.toLocaleDateString('en-US', { weekday: 'long' });
+  return {
+    when: [weekday, `${coptic.day} ${coptic.monthName}`, readings.fast].filter(Boolean).join(' · '),
+    question: questionForDay(readings),
+  };
+}
 
 export default function AskPage() {
   const [params, setParams] = useSearchParams();
@@ -83,6 +98,7 @@ export default function AskPage() {
   const [input, setInput] = useState('');
   // Open on a wide screen unless the reader collapsed it; a phone starts with it closed
   const [railOpen, setRailOpen] = useState(() => isWide() && localStorage.getItem(RAIL_KEY) !== 'closed');
+  const [day] = useState(today);
 
   const threadRef = useRef(null);
   const stickToBottomRef = useRef(true);  // false once the reader scrolls up
@@ -121,9 +137,18 @@ export default function AskPage() {
   }, []);
 
   useEffect(() => {
+    // The question box grows with what is typed, up to a limit, then scrolls
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+  }, [input]);
+
+  useEffect(() => {
     // Follow the answer as it streams, unless the reader has scrolled up to read.
     const el = threadRef.current;
-    if (el && stickToBottomRef.current) el.scrollTo({ top: el.scrollHeight, behavior: 'instant' });
+    // The welcome has no answer to follow: it starts at the top
+    if (el && stickToBottomRef.current && messages.length > 0) el.scrollTo({ top: el.scrollHeight, behavior: 'instant' });
   }, [messages]);
 
   function handleThreadClick(e) {
@@ -179,16 +204,8 @@ export default function AskPage() {
           </div>
           {railOpen && (<>
 
-          <label className="ask-rail__label" htmlFor="ask-father-select">Ask one Father</label>
-          <select
-            id="ask-father-select"
-            className="ask-rail__select"
-            value={fatherId}
-            onChange={e => setFatherId(e.target.value)}
-          >
-            <option value="">All the Fathers</option>
-            {FATHERS.map(f => <option key={f.id} value={f.id}>{shortName(f)}</option>)}
-          </select>
+          <h2 className="ask-rail__label" id="ask-rail-fathers">Ask one Father</h2>
+          <FatherPicker compact value={fatherId} onChange={setFatherId} labelledBy="ask-rail-fathers" />
 
           <h2 className="ask-rail__label">Your conversations</h2>
           {recent.length === 0 ? (
@@ -227,22 +244,45 @@ export default function AskPage() {
             {railOpen ? 'Hide conversations' : 'Conversations'}
           </button>
 
+          {father && (
+            <div className="ask-focus">
+              <FatherAvatar father={father} />
+              <div className="ask-focus__body">
+                <p className="ask-focus__name">Asking {father.name}</p>
+                <p className="ask-focus__meta">{father.dates} · Feast, {father.feast}</p>
+              </div>
+              <button className="ask-focus__clear" onClick={() => setFatherId('')}>Ask all the Fathers</button>
+            </div>
+          )}
+
           <div className="ask-thread" ref={threadRef} onClick={handleThreadClick} onScroll={handleScroll}>
             <div className="ask-thread__inner">
               {messages.length === 0 ? (
                 <div className="ask-welcome">
                   <h1 className="ask-welcome__title">
-                    {father ? `Ask ${shortName(father)}` : 'Ask the Fathers of the Church'}
+                    {father ? `Ask ${shortName(father)}` : 'In the Words of the Church Fathers'}
                   </h1>
                   <p className="ask-welcome__text">
-                    Bring any question about the Coptic Orthodox faith. Your answer will be grounded in
-                    Holy Scripture and the writings of the Church Fathers.
+                    Ask about the Coptic Orthodox faith and read the answer in the context of the Fathers'
+                    own writings and Holy Scripture, with each passage cited.
                   </p>
+                  {!father && (
+                    <button className="ask-today" data-question={day.question}>
+                      <span className="ask-today__when">Ask about today · {day.when}</span>
+                      <span className="ask-today__question">{day.question}</span>
+                    </button>
+                  )}
                   <div className="ask-welcome__suggestions">
                     {suggestions.map(s => (
                       <button key={s} className="acf-suggestion" data-question={s}>{s}</button>
                     ))}
                   </div>
+                  {!father && (
+                    <div className="ask-welcome__fathers">
+                      <h2 className="ask-welcome__label" id="ask-welcome-fathers">Or ask one Father</h2>
+                      <FatherPicker value={fatherId} onChange={setFatherId} labelledBy="ask-welcome-fathers" />
+                    </div>
+                  )}
                 </div>
               ) : (
                 messages.map(msg => <Message key={msg.id} msg={msg} focusFatherId={pageCtx?.father_id} />)
@@ -251,12 +291,6 @@ export default function AskPage() {
           </div>
 
           <div className="ask-composer">
-            {father && (
-              <p className="ask-composer__focus">
-                Answers will draw on <strong>{father.name}</strong>.{' '}
-                <button className="ask-composer__clear" onClick={() => setFatherId('')}>Ask all the Fathers</button>
-              </p>
-            )}
             <form className="ask-composer__form" onSubmit={e => { e.preventDefault(); ask(input); }}>
               <textarea
                 ref={inputRef}
@@ -268,7 +302,7 @@ export default function AskPage() {
                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(input); }
                 }}
                 rows={2}
-                maxLength={500}
+                maxLength={MAX_QUESTION}
                 disabled={loading}
                 aria-label="Your question"
               />
@@ -282,6 +316,12 @@ export default function AskPage() {
                 </button>
               )}
             </form>
+            <div className="ask-composer__meta">
+              <span className="ask-composer__hint">Enter to send · Shift + Enter for a new line</span>
+              {input.length >= MAX_QUESTION - 100 && (
+                <span className="ask-composer__count" aria-live="polite">{input.length} / {MAX_QUESTION}</span>
+              )}
+            </div>
             <p className="ask-composer__disclaimer">
               Answers are AI-generated from patristic sources. Always consult your priest for pastoral guidance.
             </p>

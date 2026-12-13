@@ -4,7 +4,7 @@ import PageShell from '../components/PageShell';
 import ReflectionOfTheDay from '../components/ReflectionOfTheDay';
 import { DEFAULT_SUGGESTIONS } from '../components/askFatherChat';
 import { COPTIC_MONTHS, getNextFeast, getSaintsForDay, gregorianToCoptic } from '../data/saints';
-import { getReadingsForDay, refToLabel } from '../data/lectionary';
+import { getReadingsForDay, questionForDay, refToLabel } from '../data/lectionary';
 import { ESSAY_PATH } from '../data/sectionMeta';
 import './HomePage.css';
 
@@ -31,10 +31,7 @@ export default function HomePage() {
   const weekday = today.toLocaleDateString('en-US', { weekday: 'long' });
   const copticDate = `${coptic.day} ${coptic.monthName}`;
 
-  // A question drawn from the day: its fast if there is one, otherwise its readings
-  const questionOfTheDay = readings.fast
-    ? `Why does the Church keep the ${readings.fast}?`
-    : `What do today's readings on ${readings.label} teach?`;
+  const questionOfTheDay = questionForDay(readings);
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -49,10 +46,10 @@ export default function HomePage() {
           <p className="home-hero__eyebrow">
             {[weekday, copticDate, readings.fast].filter(Boolean).join(' · ')}
           </p>
-          <h1 className="home-hero__title">Ask the Fathers of the Church</h1>
+          <h1 className="home-hero__title">In the Words of the Church Fathers</h1>
           <p className="home-hero__text">
-            Bring any question about the Coptic Orthodox faith. Every answer is grounded in Holy
-            Scripture and the writings of the Church Fathers.
+            Ask about the Coptic Orthodox faith and read the answer in the context of the Fathers'
+            own writings and Holy Scripture, with each passage cited.
           </p>
 
           <form className="home-ask" onSubmit={handleSubmit}>

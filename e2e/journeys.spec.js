@@ -64,12 +64,12 @@ test('a question from the Explore page, or an old /ask link, opens in the chat',
 
   await page.goto('/ask?father=athanasius');
   await expect(page).toHaveURL(/\/\?father=athanasius$/);
-  await expect(page.locator('.ask-composer__focus')).toContainText('Athanasius');
+  await expect(page.locator('.ask-focus')).toContainText('Athanasius');
 });
 
 test('the conversations sidebar collapses and stays collapsed', async ({ page, isMobile }) => {
   await page.goto('/');
-  const list = page.getByLabel('Ask one Father');
+  const list = page.getByLabel('Ask one Father', { exact: true });
   if (isMobile) {
     // A phone starts with it closed, behind a toggle above the thread
     await page.getByRole('button', { name: 'Conversations' }).click();
@@ -89,4 +89,50 @@ test('the conversations sidebar collapses and stays collapsed', async ({ page, i
     await page.getByRole('button', { name: 'Expand sidebar' }).click();
     await expect(list).toBeVisible();
   }
+});
+
+test("the welcome offers today's question and a Father to ask", async ({ page }) => {
+  await mockAskFather(page);
+  await page.goto('/');
+  await expect(page.locator('.ask-today__question')).toHaveText(/\?$/);
+
+  // Choosing a Father puts him above the thread; the button beside him undoes it
+  await page.getByRole('group', { name: 'Or ask one Father' }).getByRole('button', { name: 'Athanasius' }).click();
+  await expect(page.locator('.ask-focus')).toContainText('Athanasius');
+  await expect(page.locator('.ask-welcome__title')).toHaveText(/Athanasius/);
+  await page.getByRole('button', { name: 'Ask all the Fathers' }).click();
+  await expect(page.locator('.ask-focus')).toBeHidden();
+
+  // Today's question is asked like any other
+  await page.locator('.ask-today').click();
+  await expect(page.locator('.acf-msg__answer')).toContainText(ANSWER);
+});
+
+test('a finished answer can be copied and rated', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await mockAskFather(page);
+  await page.goto('/');
+  await page.getByLabel('Your question').fill('What is theosis?');
+  await page.getByRole('button', { name: 'Send question' }).click();
+  await expect(page.locator('.acf-msg__answer')).toContainText(ANSWER);
+
+  const actions = page.getByRole('group', { name: 'Answer actions' });
+  await actions.getByRole('button', { name: 'Copy' }).click();
+  await expect(actions.getByRole('button', { name: 'Copied' })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain(ANSWER);
+  expect(copied).toContain('Athanasius');
+
+  await actions.getByRole('button', { name: 'Helpful', exact: true }).click();
+  await expect(actions.getByRole('button', { name: 'Helpful', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(actions.getByText('Thank you')).toBeVisible();
+});
+
+test('the question box counts down near its limit', async ({ page }) => {
+  await page.goto('/');
+  const box = page.getByLabel('Your question');
+  await box.fill('a'.repeat(350));
+  await expect(page.locator('.ask-composer__count')).toBeHidden();
+  await box.fill('a'.repeat(420));
+  await expect(page.locator('.ask-composer__count')).toHaveText('420 / 500');
 });

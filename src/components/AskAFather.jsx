@@ -109,7 +109,7 @@ export default function AskAFather() {
             <img src="/logo-128.png" alt="" className="acf-header__cross" aria-hidden="true" />
             <div>
               <h2 className="acf-header__title">Ask a Church Father</h2>
-              <p className="acf-header__subtitle">Grounded in Scripture &amp; the Fathers</p>
+              <p className="acf-header__subtitle">In the context of the Fathers</p>
             </div>
           </div>
           <button className="acf-header__close" onClick={() => setOpen(false)} aria-label="Close">×</button>
@@ -128,7 +128,7 @@ export default function AskAFather() {
             <div className="acf-welcome">
               <p className="acf-welcome__ornament" aria-hidden="true">✦</p>
               <p className="acf-welcome__text">
-                Ask any question about the Coptic Orthodox faith. Your answer will be grounded in Holy Scripture and the writings of the Church Fathers.
+                Ask about the Coptic Orthodox faith and read the answer in the context of the Fathers' own writings and Holy Scripture, with each passage cited.
               </p>
               <div className="acf-suggestions">
                 {suggestions.map((s, i) => (
