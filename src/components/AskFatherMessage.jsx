@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { track } from '@vercel/analytics';
 import { getFatherByID } from './askFatherChat';
+import { fetchPassage } from '../data/bible';
 
 // Names to link in answer prose. Only unambiguous forms: "Cyril" or "Gregory"
 // alone could be either of two Fathers, so those need their qualifier.
@@ -79,14 +80,123 @@ export function CitationCard({ citation }) {
   );
 }
 
-// ── Run step ──────────────────────────────────────────────────
-// The step the agent is on right now, as named by its AG-UI STEP_STARTED event.
-function RunStep({ name }) {
+// ── Passages the answer draws on ─────────────────────────────
+// The answer tags a sentence with the passage it relies on: "… by nature [S2]."
+const SOURCE_TAG = /\[S(\d+)\]/g;
+const SOURCE_SPLIT = /(\s*\[S\d+\])/;
+
+/** Each tagged passage's number for the reader, by order of first mention. */
+function passageNumbers(answer, passages) {
+  const known = passages && new Set(passages.map(p => p.n));
+  const numbers = new Map();
+  for (const m of answer.matchAll(SOURCE_TAG)) {
+    const n = Number(m[1]);
+    if (!numbers.has(n) && (!known || known.has(n))) numbers.set(n, numbers.size + 1);
+  }
+  return numbers;
+}
+
+/** Bring a passage card into view, in whichever copy of the sources is showing. */
+function showPassage(id) {
+  const card = [...document.querySelectorAll(`[data-passage="${id}"]`)].find(el => el.offsetParent);
+  if (!card) return;
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  card.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'nearest' });
+  card.classList.remove('acf-passage--flash');
+  void card.offsetWidth;  // restart the highlight
+  card.classList.add('acf-passage--flash');
+}
+
+export function PassageCard({ passage, number, id }) {
+  const [open, setOpen] = useState(false);
+  const long = passage.text.length > 280;
+  // A site page's "source" is only its own address; a verse's repeats its title
+  const source = /copticfaith\.app/.test(passage.source) || passage.source === passage.title ? '' : passage.source;
   return (
-    <div className="acf-step" role="status">
-      <img src="/logo-128.png" alt="" className="acf-loading__logo" aria-hidden="true" />
-      <span className="acf-loading__text">{name}</span>
+    <div className="acf-passage" data-passage={id}>
+      <p className="acf-passage__head">
+        <span className="acf-passage__num">{number}</span>
+        <span className="acf-passage__title">{passage.title}</span>
+      </p>
+      {source && <p className="acf-passage__source">{source}</p>}
+      <p className={`acf-passage__text${long && !open ? ' acf-passage__text--clamped' : ''}`}>{passage.text}</p>
+      <p className="acf-passage__links">
+        {long && (
+          <button className="acf-passage__more" onClick={() => setOpen(!open)} aria-expanded={open}>
+            {open ? 'Show less' : 'Show the whole passage'}
+          </button>
+        )}
+        {passage.href && <Link to={passage.href} className="acf-passage__link">Read it in context →</Link>}
+      </p>
     </div>
+  );
+}
+
+// ── Scripture ─────────────────────────────────────────────────
+/** Scripture references that open the passage beneath them. */
+export function ScriptureRefs({ refs }) {
+  const [open, setOpen] = useState(null);
+  const [passages, setPassages] = useState({});
+
+  async function toggle(ref) {
+    if (open === ref) return setOpen(null);
+    setOpen(ref);
+    if (!passages[ref]) {
+      const passage = await fetchPassage(ref.replace(/[–—]/g, '-'));
+      setPassages(ps => ({ ...ps, [ref]: passage }));
+    }
+  }
+
+  const passage = open && passages[open];
+  return (
+    <>
+      {refs.map(ref => (
+        <button
+          key={ref}
+          className="acf-msg__scripture-ref"
+          onClick={() => toggle(ref)}
+          aria-expanded={open === ref}
+        >
+          {ref}
+        </button>
+      ))}
+      {open && (
+        <div className="acf-scripture" role="region" aria-label={open} aria-live="polite">
+          {!passage ? (
+            <p className="acf-scripture__note">Opening {open}…</p>
+          ) : passage.text ? (
+            <>
+              <p className="acf-scripture__text">{passage.text}</p>
+              <p className="acf-scripture__note">{passage.ref} · World English Bible</p>
+            </>
+          ) : (
+            <p className="acf-scripture__note">{passage.error}</p>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+// ── Run steps ─────────────────────────────────────────────────
+// The steps the agent has taken, as named by its AG-UI STEP_STARTED events;
+// the one it is on now comes last.
+function RunSteps({ steps = [], current }) {
+  const shown = steps.includes(current) ? steps : [...steps, current];
+  return (
+    <ol className="acf-steps" role="status">
+      {shown.map((name, i) => {
+        const active = name === current && i === shown.length - 1;
+        return (
+          <li key={i} className={`acf-steps__step${active ? ' acf-steps__step--active' : ''}`}>
+            {active
+              ? <img src="/logo-128.png" alt="" className="acf-loading__logo" aria-hidden="true" />
+              : <span className="acf-steps__done" aria-hidden="true">✓</span>}
+            <span className="acf-loading__text">{name}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -108,7 +218,7 @@ function Icon({ name }) {
 
 /** The answer as plain text, with its sources, for the clipboard. */
 function answerAsText({ answer, citations = [], scripture = [] }) {
-  const parts = [answer.trim()];
+  const parts = [answer.replace(/\s*\[S\d+\]/g, '').trim()];
   for (const c of citations) {
     parts.push(`"${c.quote}" — ${c.name}${c.work ? `, ${c.work}` : ''}`);
   }
@@ -200,7 +310,7 @@ export default function Message({ msg, focusFatherId }) {
   if (msg.loading) {
     return (
       <div className="acf-msg acf-msg--father acf-msg--loading">
-        <RunStep name={msg.step ?? 'Asking the Fathers…'} />
+        <RunSteps steps={msg.steps} current={msg.step ?? 'Asking the Fathers…'} />
       </div>
     );
   }
@@ -219,16 +329,33 @@ export default function Message({ msg, focusFatherId }) {
     );
   }
 
-  const { answer = '', citations = [], scripture = [], suggestedFollowUps = [], streaming, step } = msg;
-  const paragraphs = answer.split('\n\n');
+  const { answer = '', citations = [], scripture = [], suggestedFollowUps = [], streaming, step, steps } = msg;
+  const passages = msg.sources ?? [];
+  const numbers = passageNumbers(answer, msg.sources);
+  // While it streams, a tag may be half written: hold it back until it is whole
+  const paragraphs = (streaming ? answer.replace(/\s*\[S?\d*$/, '') : answer).split('\n\n');
   const linked = new Set();
+
+  // Prose with Fathers' names linked and source tags as numbered buttons
+  const render = para => para.split(SOURCE_SPLIT).map((piece, j) => {
+    const n = Number(piece.match(/\[S(\d+)\]/)?.[1]);
+    if (!n) return <Fragment key={j}>{linkFathers(piece, linked, focusFatherId)}</Fragment>;
+    const number = numbers.get(n);
+    return number && (
+      <sup key={`s${j}`}>
+        <button className="acf-cite" onClick={() => showPassage(`${msg.id}-${n}`)} aria-label={`Passage ${number}`}>
+          {number}
+        </button>
+      </sup>
+    );
+  });
 
   return (
     <div className="acf-msg acf-msg--father">
       <div className="acf-msg__answer">
         {paragraphs.map((para, i) => (
           <p key={i}>
-            {linkFathers(para, linked, focusFatherId)}
+            {render(para)}
             {streaming && i === paragraphs.length - 1 && (
               <span className="acf-cursor" aria-hidden="true" />
             )}
@@ -237,10 +364,17 @@ export default function Message({ msg, focusFatherId }) {
       </div>
 
       {/* Steps that run after the prose: gathering and verifying citations */}
-      {step && !streaming && <RunStep name={step} />}
+      {step && !streaming && <RunSteps steps={steps} current={step} />}
 
       {msg.interrupted && (
         <p className="acf-msg__cutoff">This answer was cut off before it finished. {retry}</p>
+      )}
+
+      {passages.length > 0 && (
+        <div className="acf-msg__passages">
+          <p className="acf-msg__citations-label">Passages the answer draws on</p>
+          {passages.map((p, i) => <PassageCard key={p.n} passage={p} number={i + 1} id={`${msg.id}-${p.n}`} />)}
+        </div>
       )}
 
       {citations.length > 0 && (
@@ -255,9 +389,7 @@ export default function Message({ msg, focusFatherId }) {
       {scripture.length > 0 && (
         <div className="acf-msg__scripture">
           <span className="acf-msg__scripture-label">Scripture</span>
-          {scripture.map((s, i) => (
-            <span key={i} className="acf-msg__scripture-ref">{s}</span>
-          ))}
+          <ScriptureRefs refs={scripture} />
         </div>
       )}
 

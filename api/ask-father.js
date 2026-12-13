@@ -95,6 +95,7 @@ function aguiEncoder(write, { threadId, runId }) {
         name: 'references',
         value: {
           citations: evt.citations,
+          sources: evt.sources ?? [],
           scripture: evt.scripture,
           suggestedFollowUps: evt.suggestedFollowUps,
         },
@@ -110,11 +111,37 @@ function aguiEncoder(write, { threadId, runId }) {
   };
 }
 
+// The graph tags sentences with the source they draw on: "… by nature [S2]."
+const SOURCE_TAG = /\s*\[S\d+\]/g;
+const stripSourceTags = (text) => text.replace(SOURCE_TAG, '');
+
+// Older clients (installed iOS builds) show the answer as it comes, so the tags
+// are taken out of their stream. A tag split across two deltas is held back
+// until it is whole.
+function withoutSourceTags(write) {
+  let held = '';
+  const flush = () => {
+    if (held) write({ type: 'delta', text: stripSourceTags(held) });
+    held = '';
+  };
+  return (evt) => {
+    if (evt.type !== 'delta') {
+      flush();
+      return write(evt);
+    }
+    const text = held + evt.text;
+    const partial = text.match(/\s*\[S?\d*$/);
+    held = partial ? partial[0] : '';
+    const ready = stripSourceTags(text.slice(0, text.length - held.length));
+    if (ready) write({ type: 'delta', text: ready });
+  };
+}
+
 /** Start the SSE response. `run` is set for AG-UI clients, null for older ones. */
 function openStream(res, run) {
   sseHeaders(res);
   const write = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
-  return run ? aguiEncoder(write, run) : write;
+  return run ? aguiEncoder(write, run) : withoutSourceTags(write);
 }
 
 const STAGE_TONES = {
@@ -454,7 +481,8 @@ export default async function handler(req, res) {
   const history = (run ? body.messages.slice(0, -1) : [])
     .filter((m) => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string' && m.content)
     .slice(-6)
-    .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
+    // Tags name the sources of that turn; a new turn numbers its sources afresh
+    .map((m) => ({ role: m.role, content: stripSourceTags(m.content).slice(0, 2000) }));
   while (history[0]?.role === 'assistant') history.shift();  // a conversation opens with the visitor
 
   // Stop paying for an answer nobody is reading: the visitor pressed Stop or left.

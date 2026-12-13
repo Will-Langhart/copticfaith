@@ -470,7 +470,7 @@
     display: flex;
   }
 
-  .ask-thread .acf-msg--father:last-child :is(.acf-msg__citations, .acf-msg__scripture) {
+  .ask-thread .acf-msg--father:last-child :is(.acf-msg__passages, .acf-msg__citations, .acf-msg__scripture) {
     display: none;
   }
 }

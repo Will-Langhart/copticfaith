@@ -2,24 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import PageShell from '../components/PageShell';
 import { gregorianToCoptic, COPTIC_MONTHS } from '../data/saints';
 import { getReadingsForDay, refToLabel } from '../data/lectionary';
+import { fetchPassage } from '../data/bible';
 import './DailyReadingsPage.css';
-
-/* ── Bible API fetch ─────────────────────────────────────── */
-async function fetchPassage(ref) {
-  if (!ref) return null;
-  try {
-    const encoded = encodeURIComponent(ref);
-    const res = await fetch(`https://bible-api.com/${encoded}?translation=web`);
-    if (!res.ok) return { ref, text: null, error: 'Could not load passage.' };
-    const data = await res.json();
-    return {
-      ref: data.reference,
-      text: data.text?.trim() ?? null,
-    };
-  } catch {
-    return { ref, text: null, error: 'Network error.' };
-  }
-}
 
 /* ── Reading Panel ───────────────────────────────────────── */
 function ReadingPanel({ label, icon, reference, passage, isLoading, isOpen, onToggle }) {

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { ANSWER, mockAskFather } from './helpers.js';
+import { ANSWER, PASSAGE, mockAskFather } from './helpers.js';
 
 test('a question on the home page is answered there and kept', async ({ page }) => {
   await mockAskFather(page);
@@ -135,4 +135,30 @@ test('the question box counts down near its limit', async ({ page }) => {
   await expect(page.locator('.ask-composer__count')).toBeHidden();
   await box.fill('a'.repeat(420));
   await expect(page.locator('.ask-composer__count')).toHaveText('420 / 500');
+});
+
+test('a tagged sentence leads to the passage it draws on, and Scripture opens', async ({ page }) => {
+  await mockAskFather(page);
+  await page.route('https://bible-api.com/**', route => route.fulfill({
+    json: { reference: '2 Peter 1:4', text: 'that through these you may become partakers of the divine nature' },
+  }));
+  await page.goto('/');
+  await page.getByLabel('Your question').fill('What is theosis?');
+  await page.getByRole('button', { name: 'Send question' }).click();
+
+  // The tag, split across two deltas, shows as one numbered button, never as text
+  const answer = page.locator('.acf-msg__answer');
+  await expect(answer).toContainText(ANSWER);
+  await expect(answer).not.toContainText('[S');
+  await answer.getByRole('button', { name: 'Passage 1' }).click();
+
+  const card = page.locator('.acf-passage:visible');
+  await expect(card).toHaveClass(/acf-passage--flash/);
+  await expect(card).toContainText(PASSAGE.title);
+  await expect(card.getByRole('link', { name: 'Read it in context' })).toHaveAttribute('href', PASSAGE.href);
+  await card.getByRole('button', { name: 'Show the whole passage' }).click();
+  await expect(card.getByRole('button', { name: 'Show less' })).toBeVisible();
+
+  await page.locator('button.acf-msg__scripture-ref:visible').click();
+  await expect(page.locator('.acf-scripture:visible')).toContainText('partakers of the divine nature');
 });
