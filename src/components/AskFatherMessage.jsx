@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { track } from '@vercel/analytics';
 import { getFatherByID } from './askFatherChat';
 
 // Names to link in answer prose. Only unambiguous forms: "Cyril" or "Gregory"
@@ -88,6 +90,103 @@ function RunStep({ name }) {
   );
 }
 
+// ── Actions on a finished answer ─────────────────────────────
+const ICONS = {
+  copy: <><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h8" /></>,
+  share: <><path d="M12 3v13M7 8l5-5 5 5" /><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></>,
+  up: <path d="M7 11v9H4v-9h3zm0 0 4-8a2 2 0 0 1 2 2v4h6a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7" />,
+  down: <path d="M17 13V4h3v9h-3zm0 0-4 8a2 2 0 0 1-2-2v-4H5a2 2 0 0 1-2-2.3l1.2-7A2 2 0 0 1 6.2 4H17" />,
+};
+
+function Icon({ name }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {ICONS[name]}
+    </svg>
+  );
+}
+
+/** The answer as plain text, with its sources, for the clipboard. */
+function answerAsText({ answer, citations = [], scripture = [] }) {
+  const parts = [answer.trim()];
+  for (const c of citations) {
+    parts.push(`"${c.quote}" — ${c.name}${c.work ? `, ${c.work}` : ''}`);
+  }
+  if (scripture.length > 0) parts.push(`Scripture: ${scripture.join('; ')}`);
+  return parts.join('\n\n');
+}
+
+function AnswerActions({ msg }) {
+  const [done, setDone] = useState(null);  // 'copy' | 'share': which just succeeded
+  const [rating, setRating] = useState(null);  // 'up' | 'down'
+
+  function flash(action) {
+    setDone(action);
+    setTimeout(() => setDone(d => (d === action ? null : d)), 2000);
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(answerAsText(msg));
+      flash('copy');
+    } catch { /* clipboard refused */ }
+  }
+
+  // Shares a link that asks the same question; the answer itself lives only on this device
+  async function share() {
+    const url = `${window.location.origin}/?q=${encodeURIComponent(msg.question)}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: msg.question, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        flash('share');
+      }
+    } catch { /* share sheet dismissed, or clipboard refused */ }
+  }
+
+  function rate(value) {
+    if (value === rating) return;
+    setRating(value);
+    // Custom event property values are capped at 255 characters
+    track('Answer rated', { helpful: value === 'up', question: msg.question.slice(0, 250) });
+  }
+
+  return (
+    <div className="acf-actions" role="group" aria-label="Answer actions">
+      <button className="acf-actions__btn" onClick={copy} title="Copy the answer and its sources">
+        <Icon name="copy" /> {done === 'copy' ? 'Copied' : 'Copy'}
+      </button>
+      {msg.question && (
+        <button className="acf-actions__btn" onClick={share} title="Share a link that asks this question">
+          <Icon name="share" /> {done === 'share' ? 'Link copied' : 'Share'}
+        </button>
+      )}
+      {msg.question && (<>
+        <button
+          className="acf-actions__btn acf-actions__btn--icon"
+          onClick={() => rate('up')}
+          aria-pressed={rating === 'up'}
+          aria-label="Helpful"
+          title="Helpful"
+        >
+          <Icon name="up" />
+        </button>
+        <button
+          className="acf-actions__btn acf-actions__btn--icon"
+          onClick={() => rate('down')}
+          aria-pressed={rating === 'down'}
+          aria-label="Not helpful"
+          title="Not helpful"
+        >
+          <Icon name="down" />
+        </button>
+        {rating && <span className="acf-actions__thanks" role="status">Thank you</span>}
+      </>)}
+    </div>
+  );
+}
+
 // ── Message ───────────────────────────────────────────────────
 export default function Message({ msg, focusFatherId }) {
   if (msg.role === 'user') {
@@ -161,6 +260,8 @@ export default function Message({ msg, focusFatherId }) {
           ))}
         </div>
       )}
+
+      {answer && !streaming && !step && <AnswerActions msg={msg} />}
 
       {suggestedFollowUps.length > 0 && (
         <div className="acf-msg__followups">

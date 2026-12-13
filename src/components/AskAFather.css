@@ -671,6 +671,51 @@
 }
 
 /* ── Follow-up chips ──────────────────────────────────── */
+/* ── Actions on a finished answer ── */
+.acf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+
+.acf-actions__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: rgba(var(--acf-ink), 0.55);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.acf-actions__btn--icon {
+  justify-content: center;
+  min-width: 44px;
+  padding: 0;
+}
+
+.acf-actions__btn:hover {
+  background: rgba(var(--acf-gold), 0.1);
+  color: var(--color-text);
+}
+
+.acf-actions__btn[aria-pressed="true"] {
+  color: var(--color-gold);
+}
+
+.acf-actions__thanks {
+  font-size: 0.8rem;
+  color: rgba(var(--acf-ink), 0.55);
+}
+
 .acf-msg__followups {
   display: flex;
   flex-direction: column;
