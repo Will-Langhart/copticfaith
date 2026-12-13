@@ -344,6 +344,13 @@ export const WEEKLY_READINGS = [
   },
 ];
 
+/** A question drawn from the day: its fast if there is one, otherwise its readings. */
+export function questionForDay(readings) {
+  return readings.fast
+    ? `Why does the Church keep the ${readings.fast}?`
+    : `What do today's readings on ${readings.label} teach?`;
+}
+
 /**
  * Get the readings for a given Gregorian date and its Coptic month/day.
  * Returns the readings object (feast or weekly fallback) plus metadata.
