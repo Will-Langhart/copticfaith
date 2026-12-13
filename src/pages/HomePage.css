@@ -1,5 +1,5 @@
 /* ════════════════════════════════════════════════════════
-   Home — the question box leads; today, the library and
+   Explore — the library leads; today, the reflection and
    the essay follow
    ════════════════════════════════════════════════════════ */
 
@@ -20,7 +20,7 @@
   opacity: 0.34;
 }
 
-/* Darkens toward the base so the form and the next section meet cleanly */
+/* Darkens toward the base so the hero and the next section meet cleanly */
 .home-hero::after {
   content: '';
   position: absolute;
@@ -62,89 +62,22 @@
   color: #d9d2c3;
 }
 
-.home-ask {
-  display: flex;
+.home-hero__cta {
+  display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  box-sizing: border-box;
+  min-height: 48px;
   margin-top: 0.5rem;
-  padding: 0.6rem 0.6rem 0.6rem 1.25rem;
-  background: #0f1420;
-  border: 1px solid var(--color-gold);
-  border-radius: 1rem;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
-}
-
-.home-ask__input {
-  flex: 1;
-  min-width: 0;
-  height: 3rem;
-  background: transparent;
-  border: none;
-  outline: none;
-  color: var(--color-text);
-  font-family: var(--font-body);
-  font-size: clamp(1rem, 2.2vw, 1.125rem);
-}
-
-.home-ask__input::placeholder {
-  color: rgba(245, 240, 230, 0.5);
-}
-
-.home-ask:focus-within {
-  box-shadow: 0 0 0 3px rgba(232, 170, 0, 0.3), 0 18px 50px rgba(0, 0, 0, 0.5);
-}
-
-.home-ask__submit {
-  flex-shrink: 0;
-  width: 3rem;
-  height: 3rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 0.75rem;
+  padding: 0 1.6rem;
+  border-radius: 1.5rem;
   background: var(--color-gold);
   color: #0a0e17;
-  cursor: pointer;
-}
-
-.home-ask__submit:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.home-hero__suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.6rem;
-}
-
-.home-hero__suggestion {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0.25rem 1.1rem;
-  border: 1px solid rgba(232, 170, 0, 0.45);
-  border-radius: 1.4rem;
-  background: rgba(15, 20, 32, 0.8);
-  color: var(--color-text);
-  font-size: 0.95rem;
-  line-height: 1.35;
+  font-weight: 600;
   text-decoration: none;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
 }
 
-.home-hero__suggestion:hover {
-  border-color: var(--color-gold);
-  text-decoration: none;
-}
-
-.home-hero__disclaimer {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
+.home-hero__cta:hover {
+  filter: brightness(1.08);
 }
 
 /* ── Sections ─────────────────────────────────────────── */
@@ -247,6 +180,13 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: 1rem;
+}
+
+/* Nine pages: three rows of three, never a lone card on the last row */
+@media (min-width: 900px) {
+  .home-library {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 .home-library__card {

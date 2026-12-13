@@ -376,6 +376,105 @@
   color: var(--color-text-muted);
 }
 
+/* ── Landing: today, the Fathers, a sample answer ─────── */
+.ask-day {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.ask-day__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  justify-content: center;
+  font-size: 0.8rem;
+}
+
+.ask-day__link {
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.ask-day__link:hover {
+  color: var(--color-gold);
+  text-decoration: underline;
+}
+
+.ask-welcome__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.ask-welcome__more {
+  font-size: 0.8rem;
+  color: var(--color-gold);
+  text-decoration: none;
+}
+
+.ask-welcome__more:hover {
+  text-decoration: underline;
+}
+
+.ask-sample {
+  width: 100%;
+  margin-top: 1.5rem;
+  text-align: left;
+}
+
+.ask-sample__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.1rem;
+  border: 1px solid rgba(var(--acf-gold), 0.2);
+  border-radius: 16px;
+  background: rgba(var(--acf-gold), 0.03);
+}
+
+/* The sample's numbers look like an answer's, but are not buttons */
+.ask-sample__cite,
+.ask-sample__cite:hover {
+  display: inline-block;
+  box-sizing: border-box;
+  line-height: 1.05rem;
+  text-align: center;
+  background: rgba(var(--acf-gold), 0.12);
+  color: var(--color-gold);
+  cursor: default;
+}
+
+.ask-sample__passages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.6rem;
+}
+
+.ask-sample__note {
+  margin: 0.6rem 0 0;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ask-welcome > * {
+    animation: ask-rise 0.5s ease-out both;
+  }
+  .ask-welcome > :nth-child(2) { animation-delay: 0.05s; }
+  .ask-welcome > :nth-child(3) { animation-delay: 0.1s; }
+  .ask-welcome > :nth-child(4) { animation-delay: 0.15s; }
+  .ask-welcome > :nth-child(n + 5) { animation-delay: 0.2s; }
+}
+
+@keyframes ask-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
 /* ── Sources panel ────────────────────────────────────── */
 .ask-sources {
   display: none;

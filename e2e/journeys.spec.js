@@ -54,11 +54,10 @@ test("the essay's old section links lead to its new address", async ({ page }) =
   await expect(page.locator('#eucharist')).toBeInViewport({ timeout: 15000 });
 });
 
-test('a question from the Explore page, or an old /ask link, opens in the chat', async ({ page }) => {
+test("the Explore page's question of the day, or an old /ask link, opens in the chat", async ({ page }) => {
   await mockAskFather(page);
   await page.goto('/explore');
-  await page.getByLabel('Your question').fill('What is theosis?');
-  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await page.locator('.home-card--ask').click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('.acf-msg__answer')).toContainText(ANSWER);
 
@@ -106,6 +105,29 @@ test("the welcome offers today's question and a Father to ask", async ({ page })
   // Today's question is asked like any other
   await page.locator('.ask-today').click();
   await expect(page.locator('.acf-msg__answer')).toContainText(ANSWER);
+});
+
+test('the welcome shows today in the Church, the Fathers, and how an answer reads', async ({ page }) => {
+  await page.goto('/');
+  const day = page.getByRole('region', { name: 'Today in the Church' });
+  await expect(day.getByRole('link', { name: /Today's Gospel/ })).toHaveAttribute('href', '/daily-readings');
+  await expect(day.getByRole('link', { name: /Commemorated today|Next feast/ })).toHaveAttribute('href', '/saints-calendar');
+
+  await expect(page.locator('.father-picker__dates').first()).toHaveText(/\d/);
+  await expect(page.locator('.ask-welcome__more')).toHaveAttribute('href', '/fathers');
+
+  const sample = page.getByRole('region', { name: 'How an answer reads' });
+  await expect(sample.locator('.ask-sample__cite')).toHaveCount(2);
+  await expect(sample.locator('.acf-passage')).toHaveCount(2);
+  await expect(sample.getByRole('link', { name: 'Read it in context →' }).first()).toHaveAttribute('href', '/salvation');
+});
+
+test('the Explore page leads with the library and sends questions to the chat', async ({ page }) => {
+  await page.goto('/explore');
+  await expect(page.locator('.home-library__card')).toHaveCount(9);
+  await page.getByRole('link', { name: 'Ask the Fathers a question' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByLabel('Your question')).toBeVisible();
 });
 
 test('a finished answer can be copied and rated', async ({ page, context }) => {
