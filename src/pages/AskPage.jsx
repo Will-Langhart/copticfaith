@@ -75,7 +75,8 @@ function SidebarIcon() {
 }
 
 const RAIL_KEY = 'ask-rail';
-const isWide = () => window.matchMedia('(min-width: 900px)').matches;
+// False when prerendering in Node, so the page first shows with the list closed
+const isWide = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 900px)').matches;
 const MAX_QUESTION = 500;
 
 /** Today in the Church, as a line of context and a question to ask about it. */

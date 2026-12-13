@@ -3,6 +3,7 @@
   "outputDirectory": "dist",
   "framework": "vite",
   "trailingSlash": false,
+  "cleanUrls": true,
   "functions": {
     "api/abba.py": {
       "maxDuration": 60,

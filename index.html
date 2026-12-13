@@ -10,6 +10,12 @@
       if (window.Capacitor?.isNativePlatform?.()) {
         document.querySelector('meta[name="viewport"]').content += ', viewport-fit=cover';
       }
+      // Pages arrive prerendered: set the reader's theme before they paint (ThemeContext keeps it after)
+      try {
+        var theme = localStorage.getItem('cf-theme');
+        document.documentElement.dataset.theme = theme === 'light' || theme === 'dark' ? theme
+          : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      } catch (e) { /* storage unavailable: ThemeContext sets it */ }
     </script>
     <meta name="theme-color" content="#0f1623" />
     <meta name="description" content="The Ancient Faith: building the Biblical and historical case for Coptic Orthodoxy — Scripture, the Church Fathers, and primary sources, for Protestant readers." />
