@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { createBrowserRouter, redirect } from 'react-router-dom';
+import { matchRoutes, redirect } from 'react-router-dom';
 import RootLayout from '../components/RootLayout';
 
 // After a new deploy, the previously-loaded index.html references chunk
@@ -8,26 +8,37 @@ import RootLayout from '../components/RootLayout';
 // to pull the fresh index.html and the current chunk names. A sessionStorage
 // guard prevents an infinite reload loop if the import fails for another reason.
 const RELOAD_KEY = 'chunk-reload-attempted';
+// Absent when the prerender step renders pages in Node
+const session = typeof sessionStorage === 'undefined' ? null : sessionStorage;
 
 function lazyWithReload(factory) {
-  return lazy(() =>
+  let loaded = null;
+  const load = () =>
     factory()
       .then((module) => {
         // Successful load — clear the guard so a later deploy can self-heal too.
-        sessionStorage.removeItem(RELOAD_KEY);
+        session?.removeItem(RELOAD_KEY);
+        loaded = module;
         return module;
       })
       .catch((error) => {
-        if (!sessionStorage.getItem(RELOAD_KEY)) {
-          sessionStorage.setItem(RELOAD_KEY, '1');
+        if (session && !session.getItem(RELOAD_KEY)) {
+          session.setItem(RELOAD_KEY, '1');
           window.location.reload();
           // Return a never-resolving promise so React doesn't render the error
           // before the reload takes effect.
           return new Promise(() => {});
         }
         throw error;
-      })
-  );
+      });
+  const Lazy = lazy(load);
+  // Once loaded, render the page directly: main.jsx preloads the first page
+  // so it replaces the prerendered HTML without flashing the spinner.
+  function Page() {
+    return loaded ? <loaded.default /> : <Lazy />;
+  }
+  Page.preload = load;
+  return Page;
 }
 
 const HomePage         = lazyWithReload(() => import('../pages/HomePage'));
@@ -65,15 +76,26 @@ function PageLoader() {
   );
 }
 
+const preloaders = new WeakMap();
+
 function withSuspense(Component) {
-  return (
+  const element = (
     <Suspense fallback={<PageLoader />}>
       <Component />
     </Suspense>
   );
+  preloaders.set(element, Component.preload);
+  return element;
 }
 
-export const router = createBrowserRouter([
+/** Load the code for the page at this path, ready to render without suspending. */
+export function preloadPage(pathname) {
+  const matches = matchRoutes(routes, pathname) ?? [];
+  return Promise.all(matches.map(m => preloaders.get(m.route.element)?.()));
+}
+
+// Shared by the browser router (main.jsx) and the prerender step (entry-server.jsx)
+export const routes = [
   {
     element: <RootLayout />,
     children: [
@@ -106,4 +128,4 @@ export const router = createBrowserRouter([
       { path: '*',              element: withSuspense(NotFoundPage)          },
     ],
   },
-]);
+];

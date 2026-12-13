@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { SITE, resolveMeta } from '../data/seoMeta';
 
@@ -42,8 +42,14 @@ function setNoindex(noindex) {
  */
 export default function RootLayout() {
   const { pathname } = useLocation();
+  const firstPath = useRef(pathname);
 
   useEffect(() => {
+    // The prerendered page's structured data describes that page only
+    if (pathname !== firstPath.current) {
+      document.head.querySelector('script[data-prerendered]')?.remove();
+    }
+
     const { title, description, canonical, noindex } = resolveMeta(pathname);
 
     document.title = title;

@@ -6,9 +6,17 @@ import './FathersPage.css';
 
 function FatherCard({ father, onSelect, isSelected }) {
   return (
-    <button
+    // A real link to the full profile, so search engines find every profile from
+    // here (and a reader can open one in a new tab); a plain click opens the
+    // summary panel on this page instead.
+    <Link
+      to={`/fathers/${father.id}`}
       className={`father-card ${isSelected ? 'father-card--active' : ''}`}
-      onClick={() => onSelect(father)}
+      onClick={(e) => {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        onSelect(father);
+      }}
       aria-expanded={isSelected}
       aria-label={`View profile of ${father.name}`}
     >
@@ -33,7 +41,7 @@ function FatherCard({ father, onSelect, isSelected }) {
         <span className="father-card__tagline">{father.tagline}</span>
       </div>
       <span className="father-card__arrow" aria-hidden="true">›</span>
-    </button>
+    </Link>
   );
 }
 

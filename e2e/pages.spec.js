@@ -62,3 +62,13 @@ test('the Books page looks up no covers in the browser', async ({ page }) => {
   await page.waitForTimeout(1000);
   expect(lookups).toEqual([]);
 });
+
+test('a Father card links to the full profile, and a click opens its summary here', async ({ page }) => {
+  await page.goto('/fathers');
+  const card = page.locator('a.father-card[href="/fathers/athanasius"]');
+  await card.click();
+  await expect(page).toHaveURL(/\/fathers$/);
+  await expect(card).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('.father-detail__profile-link').click();
+  await expect(page).toHaveURL(/\/fathers\/athanasius$/);
+});

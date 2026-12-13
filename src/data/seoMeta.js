@@ -2,7 +2,7 @@
 // document title, description, canonical link, and Open Graph / Twitter
 // tags on every navigation (the static defaults live in index.html for
 // non-JS crawlers and social scrapers).
-import { FATHERS } from './fathers';
+import { FATHERS } from './fathers.js';
 
 export const SITE = {
   name: 'CopticFaith',
@@ -127,7 +127,8 @@ const ROUTES = {
   },
   '/contact': {
     title: 'Contact — CopticFaith',
-    description: 'Get in touch with CopticFaith.',
+    description:
+      'Questions, corrections, or suggestions about CopticFaith? Write to us — we read every message about the site and the Coptic Orthodox faith.',
   },
 };
 
@@ -149,10 +150,8 @@ export function resolveMeta(pathname) {
       const father = FATHERS.find((f) => f.id === match[1]);
       if (father) {
         meta = {
-          title: `${father.name} — CopticFaith`,
-          description:
-            father.tagline ||
-            `The life, teachings, and Coptic Orthodox witness of ${father.name}.`,
+          title: `${father.name}: Life & Teachings — CopticFaith`,
+          description: `${father.name} (${father.dates}), ${father.title.replace(/ · /g, ', ')}: life, key teachings, and writings, in the Coptic Orthodox tradition.`,
         };
       }
     }

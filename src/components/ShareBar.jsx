@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SITE } from '../data/seoMeta';
 
 export default function ShareBar({ sectionId, sectionTitle }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
 
-  const url = `${window.location.origin}/#${sectionId}`;
+  // The canonical address, the same whether shared from the site, a preview, or the iOS app
+  const url = `${SITE.baseUrl}/the-ancient-faith#${sectionId}`;
   const text = `"${sectionTitle}" — The Ancient Faith: Once Delivered to the Saints`;
 
   const copyLink = async () => {

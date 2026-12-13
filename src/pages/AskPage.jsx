@@ -73,7 +73,8 @@ function SidebarIcon() {
 }
 
 const RAIL_KEY = 'ask-rail';
-const isWide = () => window.matchMedia('(min-width: 900px)').matches;
+// False when prerendering in Node, so the page first shows with the list closed
+const isWide = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 900px)').matches;
 
 export default function AskPage() {
   const [params, setParams] = useSearchParams();

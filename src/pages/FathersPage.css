@@ -187,6 +187,7 @@
   cursor: pointer;
   text-align: left;
   color: var(--color-text);
+  text-decoration: none;
   transition: background 0.2s, border-color 0.2s, transform 0.15s;
 }
 
