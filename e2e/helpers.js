@@ -12,6 +12,15 @@ export const ROUTES = [
 
 export const ANSWER = 'Theosis is sharing by grace in what Christ is by nature.';
 
+// The passage the answer tags [S1]: long enough to be cut short on its card
+export const PASSAGE = {
+  n: 1,
+  title: 'Salvation & Theosis — What Theosis Means',
+  source: 'copticfaith.app/salvation',
+  text: 'Theosis, or deification, is the transformation of the believer into the likeness of God. '.repeat(5).trim(),
+  href: '/salvation',
+};
+
 /**
  * Answers /api/ask-father with a canned AG-UI event stream: the dev server has
  * no API, and the tests should not depend on a live model.
@@ -21,7 +30,8 @@ export async function mockAskFather(page) {
     { type: 'RUN_STARTED' },
     { type: 'STEP_STARTED', stepName: 'Searching the Fathers…' },
     { type: 'STEP_FINISHED', stepName: 'Searching the Fathers…' },
-    { type: 'TEXT_MESSAGE_CONTENT', delta: ANSWER },
+    { type: 'TEXT_MESSAGE_CONTENT', delta: `${ANSWER} [S` },
+    { type: 'TEXT_MESSAGE_CONTENT', delta: '1]' },
     { type: 'TEXT_MESSAGE_END' },
     {
       type: 'CUSTOM',
@@ -33,6 +43,7 @@ export async function mockAskFather(page) {
           work: 'On the Incarnation, §54',
           quote: 'He, indeed, assumed humanity that we might become God.',
         }],
+        sources: [PASSAGE],
         scripture: ['2 Peter 1:4'],
         suggestedFollowUps: ['How does the Eucharist relate to our union with God?'],
       },

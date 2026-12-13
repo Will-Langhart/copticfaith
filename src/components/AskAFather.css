@@ -458,11 +458,34 @@
   padding: 0.75rem 0;
 }
 
-/* The agent's current step: logo + label, alone while waiting or under the prose */
-.acf-step {
+/* The agent's steps: done ones ticked, the current one with the pulsing logo */
+.acf-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.acf-steps__step {
   display: flex;
   align-items: center;
   gap: 0.6rem;
+  opacity: 0.6;
+}
+
+.acf-steps__step--active {
+  opacity: 1;
+}
+
+.acf-steps__done {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-gold);
+  font-size: 0.8rem;
 }
 
 .acf-loading__cross {
@@ -668,6 +691,163 @@
   padding: 0.2rem 0.5rem;
   border-radius: 0.375rem;
   font-family: var(--font-body);
+}
+
+button.acf-msg__scripture-ref {
+  min-height: 2rem;
+  cursor: pointer;
+}
+
+button.acf-msg__scripture-ref:hover,
+.acf-msg__scripture-ref[aria-expanded="true"] {
+  background: rgba(var(--acf-gold), 0.22);
+  border-color: var(--color-gold);
+}
+
+/* The opened passage, on a line of its own beneath the references */
+.acf-scripture {
+  flex-basis: 100%;
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid rgba(var(--acf-gold), 0.5);
+  background: rgba(var(--acf-tint), 0.03);
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.acf-scripture__text {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-heading);
+  font-size: 1.05rem;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.acf-scripture__note {
+  margin: 0;
+  font-size: 0.72rem;
+  color: rgba(var(--acf-ink), 0.5);
+}
+
+/* ── Passages the answer draws on ── */
+.acf-cite {
+  min-width: 1.15rem;
+  height: 1.15rem;
+  margin-left: 0.15rem;
+  padding: 0 0.25rem;
+  border: 1px solid rgba(var(--acf-gold), 0.45);
+  border-radius: 0.6rem;
+  background: rgba(var(--acf-gold), 0.12);
+  color: var(--color-gold);
+  font-family: var(--font-body);
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 0.1em;
+  cursor: pointer;
+}
+
+.acf-cite:hover {
+  background: var(--color-gold);
+  color: var(--acf-on-gold);
+}
+
+.acf-msg__passages {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.acf-passage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(var(--acf-gold), 0.15);
+  border-radius: 0.5rem;
+  background: rgba(var(--acf-tint), 0.03);
+  scroll-margin: 1rem;
+}
+
+.acf-passage--flash {
+  animation: acf-passage-flash 1.6s ease-out;
+}
+
+@keyframes acf-passage-flash {
+  from { border-color: var(--color-gold); background: rgba(var(--acf-gold), 0.18); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acf-passage--flash { animation: none; border-color: var(--color-gold); }
+}
+
+.acf-passage p {
+  margin: 0;
+}
+
+.acf-passage__head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.acf-passage__num {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  min-width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 50%;
+  background: rgba(var(--acf-gold), 0.15);
+  color: var(--color-gold);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.acf-passage__title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.acf-passage__source {
+  font-size: 0.75rem;
+  font-style: italic;
+  color: rgba(var(--acf-ink), 0.55);
+}
+
+.acf-passage__text {
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: rgba(var(--acf-ink), 0.8);
+}
+
+.acf-passage__text--clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.acf-passage__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.acf-passage__more,
+.acf-passage__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-gold);
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 /* ── Follow-up chips ──────────────────────────────────── */

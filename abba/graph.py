@@ -48,6 +48,7 @@ class State(TypedDict, total=False):
     answer: str
     proposed: dict
     citations: List[dict]
+    sources: List[dict]      # the retrieved passages the answer marks with [S#]
     scripture: List[str]
     followups: List[str]
 
@@ -103,6 +104,9 @@ Rules:
   earliest, highest-relevance ones and on any marked VERIFIED QUOTE. Prefer them over general knowledge.
 - Keep Jesus Christ — His Incarnation, Cross, and Resurrection — at the center.
 - Name Church Fathers when relevant, but do NOT fabricate direct quotations; a later step attaches verified quotes.
+- Mark what you draw from the SOURCES: right after a sentence that relies on a source, add its tag in
+  square brackets, e.g. [S2], or [S1][S3] for more than one. Use only tags listed below, only for what
+  that source actually says, and no other bracketed text. A sentence of your own needs no tag.
 - Be honest and gentle about where traditions differ. If the sources don't address the question, say so."""
 
 REWRITE_SYSTEM = (
@@ -347,7 +351,9 @@ async def verify(state: State) -> dict:
     scripture = [s for s in proposed.get("scripture", []) if _looks_like_ref(s)][:3]
     followups = [q for q in proposed.get("followups", []) if q.strip()][:2]
 
-    result = {"citations": citations, "scripture": scripture, "followups": followups}
+    sources = _cited_sources(state.get("answer", ""), state.get("retrieved", []))
+
+    result = {"citations": citations, "sources": sources, "scripture": scripture, "followups": followups}
     writer({"kind": "meta", **result})  # final payload on the custom channel
     return result
 
@@ -398,6 +404,67 @@ def _fallback_citation(retrieved: List[dict]) -> Optional[dict]:
             "work": match.get("source", ""),
         }
     return None
+
+
+# ── Sources the answer marks ──────────────────────────────────
+def _load_corpus_meta() -> dict:
+    """Each corpus chunk's metadata by id: where on the site it comes from."""
+    with open(settings.CORPUS_PATH, encoding="utf-8") as f:
+        return {r["id"]: r.get("metadata", {}) for r in map(json.loads, f) if r.get("id")}
+
+
+_CORPUS_META = _load_corpus_meta()
+
+# Where each type of chunk lives on the site, when its metadata names no page
+_TYPE_PAGES = {
+    "glossary": "/glossary",
+    "saint": "/saints-calendar",
+    "saint_quote": "/saints-calendar",
+    "lectionary_feast": "/daily-readings",
+    "lectionary_weekly": "/daily-readings",
+    "reading": "/reading-list",
+    "scripture": "/scripture-index",
+}
+EXCERPT_CHARS = 700
+SOURCE_TAG = re.compile(r"\[S(\d+)\]")
+
+
+def _href(chunk: dict) -> str:
+    """The site page a retrieved chunk comes from."""
+    kind = chunk.get("type", "")
+    meta = _CORPUS_META.get(chunk.get("chunk_id", ""), {})
+    if kind.startswith("father_") and chunk.get("subject_id"):
+        return f"/fathers/{chunk['subject_id']}"
+    if meta.get("path"):
+        return meta["path"]
+    if meta.get("sectionId") and kind in ("essay", "scripture"):
+        return f"/the-ancient-faith#{meta['sectionId']}"
+    return _TYPE_PAGES.get(kind, "/the-ancient-faith" if kind == "essay" else "")
+
+
+def _excerpt(text: str) -> str:
+    if len(text) <= EXCERPT_CHARS:
+        return text
+    return text[:EXCERPT_CHARS].rsplit(" ", 1)[0] + "…"
+
+
+def _cited_sources(answer: str, retrieved: List[dict]) -> List[dict]:
+    """The retrieved passages the answer tags, keyed by their [S#] number, in order of first mention."""
+    out, seen = [], set()
+    for m in SOURCE_TAG.finditer(answer):
+        n = int(m.group(1))
+        if n in seen or not 1 <= n <= len(retrieved):
+            continue
+        seen.add(n)
+        r = retrieved[n - 1]
+        out.append({
+            "n": n,
+            "title": r.get("title") or r.get("subject_name") or "",
+            "source": r.get("source", ""),
+            "text": _excerpt(r.get("text", "")),
+            "href": _href(r),
+        })
+    return out
 
 
 def _looks_like_ref(s: str) -> bool:

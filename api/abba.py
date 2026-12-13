@@ -63,6 +63,7 @@ async def _events(run_input: dict):
                     yield {
                         "type": "meta",
                         "citations": chunk.get("citations", []),
+                        "sources": chunk.get("sources", []),
                         "scripture": chunk.get("scripture", []),
                         "suggestedFollowUps": chunk.get("followups", []),
                     }

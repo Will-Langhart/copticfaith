@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import PageShell from '../components/PageShell';
-import Message, { CitationCard } from '../components/AskFatherMessage';
+import Message, { CitationCard, PassageCard, ScriptureRefs } from '../components/AskFatherMessage';
 import FatherPicker, { FatherAvatar } from '../components/FatherPicker';
 import {
   DEFAULT_SUGGESTIONS, fatherContext, getFatherByID, shortName, useAskFatherChat,
@@ -28,10 +28,17 @@ function Sources({ answer }) {
     return <p className="ask-sources__empty">The Fathers and Scripture behind each answer appear here.</p>;
   }
 
-  const { citations = [], scripture = [] } = answer;
+  const { citations = [], scripture = [], sources: passages = [] } = answer;
 
   return (
     <>
+      {passages.length > 0 && (
+        <section className="ask-sources__group">
+          <h3 className="ask-sources__label">Passages the answer draws on</h3>
+          {passages.map((p, i) => <PassageCard key={p.n} passage={p} number={i + 1} id={`${answer.id}-${p.n}`} />)}
+        </section>
+      )}
+
       {citations.length > 0 && (
         <section className="ask-sources__group">
           <h3 className="ask-sources__label">The Fathers speak</h3>
@@ -43,7 +50,7 @@ function Sources({ answer }) {
         <section className="ask-sources__group">
           <h3 className="ask-sources__label">Scripture</h3>
           <div className="ask-sources__refs">
-            {scripture.map((s, i) => <span key={i} className="acf-msg__scripture-ref">{s}</span>)}
+            <ScriptureRefs refs={scripture} />
           </div>
         </section>
       )}
@@ -57,7 +64,7 @@ function Sources({ answer }) {
         </section>
       )}
 
-      {citations.length === 0 && scripture.length === 0 && related.length === 0 && !answer.streaming && (
+      {passages.length === 0 && citations.length === 0 && scripture.length === 0 && related.length === 0 && !answer.streaming && (
         <p className="ask-sources__empty">No sources were attached to this answer.</p>
       )}
     </>

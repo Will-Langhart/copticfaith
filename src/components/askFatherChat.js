@@ -135,6 +135,7 @@ export function useAskFatherChat(pageCtx) {
     const abort = new AbortController();
     abortRef.current = abort;
     let answer = '';
+    let steps = [];  // every step the run has started, in order
     let finished = false;  // the run ended on its own terms: RUN_FINISHED or RUN_ERROR
 
     // Merge a partial update into the in-flight father message
@@ -189,7 +190,8 @@ export function useAskFatherChat(pageCtx) {
           try { payload = JSON.parse(dataLine.slice(5).trim()); } catch { continue; }
 
           if (payload.type === 'STEP_STARTED') {
-            update({ step: payload.stepName });
+            steps = [...steps, payload.stepName];
+            update({ step: payload.stepName, steps });
           } else if (payload.type === 'STEP_FINISHED') {
             update({ step: null });
           } else if (payload.type === 'TEXT_MESSAGE_CONTENT') {
