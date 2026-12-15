@@ -544,14 +544,14 @@
 }
 
 /* Answer paragraphs */
-.acf-msg__answer p {
+.acf-msg__answer > p {
   font-size: 0.875rem;
   color: var(--color-text);
   line-height: 1.7;
   margin: 0 0 0.5rem;
 }
 
-.acf-msg__answer p:last-child {
+.acf-msg__answer > p:last-child {
   margin-bottom: 0;
 }
 
@@ -702,6 +702,29 @@ button.acf-msg__scripture-ref:hover,
 .acf-msg__scripture-ref[aria-expanded="true"] {
   background: rgba(var(--acf-gold), 0.22);
   border-color: var(--color-gold);
+}
+
+/* A reference written in the answer's prose: reads as text, opens like a link */
+.acf-msg__verse {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--color-gold);
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.acf-msg__verse:hover,
+.acf-msg__verse[aria-expanded="true"] {
+  text-decoration-style: solid;
+}
+
+/* …and its passage, opened beneath the paragraph */
+.acf-msg__answer > .acf-scripture {
+  margin: -0.25rem 0 0.9rem;
 }
 
 /* The opened passage, on a line of its own beneath the references */

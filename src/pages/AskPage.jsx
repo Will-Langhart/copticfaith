@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import PageShell from '../components/PageShell';
 import Message, { CitationCard, PassageCard, ScriptureRefs } from '../components/AskFatherMessage';
+import { usePassage } from '../components/usePassage';
 import FatherPicker, { FatherAvatar } from '../components/FatherPicker';
 import {
   DEFAULT_SUGGESTIONS, fatherContext, getFatherByID, shortName, useAskFatherChat,
@@ -97,11 +98,52 @@ function today() {
   return {
     when: [weekday, `${coptic.day} ${coptic.monthName}`, readings.fast].filter(Boolean).join(' · '),
     question: questionForDay(readings),
-    gospel: refToLabel(readings.gospel),
+    gospel: readings.gospel,
     saints: saints.length > 0
       ? `Commemorated today · ${saints.map(s => s.name).join(' · ')}`
       : `Next feast · ${next.name}, ${next.copticDay} ${COPTIC_MONTHS[next.copticMonth - 1]?.name}`,
   };
+}
+
+// Verses of today's Gospel on the welcome before "Read all"
+const GOSPEL_OPENING = 3;
+
+/** Today's Gospel: its opening verses on the welcome, the rest a tap away, and a question to ask about it. */
+function TodaysGospel({ gospelRef }) {
+  const passage = usePassage(gospelRef);
+  const [whole, setWhole] = useState(false);
+  const label = refToLabel(gospelRef);
+  const heading = <Link to="/daily-readings" className="ask-day__link">Today's Gospel · {label}</Link>;
+  if (passage && !passage.text) return <div className="ask-day__links">{heading}</div>;
+
+  const verses = passage?.verses ?? [];
+  const more = verses.length > GOSPEL_OPENING;
+  return (
+    <figure className="ask-gospel">
+      <figcaption className="ask-gospel__head">{heading}</figcaption>
+      <blockquote className="ask-gospel__text" lang={passage?.lang} dir={passage?.dir} aria-busy={!passage}>
+        {!passage ? <span className="ask-gospel__opening">Opening today's Gospel…</span> : (<>
+          {(whole ? verses : verses.slice(0, GOSPEL_OPENING)).map(v => (
+            <span key={`${v.chapter}:${v.verse}`}><sup className="ask-gospel__num">{v.verse}</sup>{v.text} </span>
+          ))}
+          {more && !whole && '…'}
+        </>)}
+      </blockquote>
+      {passage && (
+        <div className="ask-gospel__foot">
+          {more && (
+            <button className="ask-gospel__more" onClick={() => setWhole(!whole)} aria-expanded={whole}>
+              {whole ? 'Show less' : `Read all ${verses.length} verses`}
+            </button>
+          )}
+          <button className="ask-gospel__ask" data-question={`How do the Fathers read today's Gospel, ${label}?`}>
+            Ask the Fathers about this passage
+          </button>
+          <span className="ask-gospel__translation">{passage.translation}</span>
+        </div>
+      )}
+    </figure>
+  );
 }
 
 // Two passages from the Salvation page, and an answer drawn only from them
@@ -334,8 +376,8 @@ export default function AskPage() {
                         <span className="ask-today__when">Ask about today · {day.when}</span>
                         <span className="ask-today__question">{day.question}</span>
                       </button>
+                      <TodaysGospel gospelRef={day.gospel} />
                       <div className="ask-day__links">
-                        <Link to="/daily-readings" className="ask-day__link">Today's Gospel · {day.gospel}</Link>
                         <Link to="/saints-calendar" className="ask-day__link">{day.saints}</Link>
                       </div>
                     </section>

@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { FATHERS } from '../data/fathers';
+import { prefetchPassages } from '../data/bible';
+import i18n from '../i18n/index';
 
 // ── Page context map ──────────────────────────────────────────
 const PAGE_CONTEXT = {
@@ -201,6 +203,8 @@ export function useAskFatherChat(pageCtx) {
             update({ streaming: false });
           } else if (payload.type === 'CUSTOM' && payload.name === 'references') {
             update(payload.value);
+            // Its Scripture opens at a tap: have the passages ready by then
+            prefetchPassages(payload.value.scripture, i18n.language);
           } else if (payload.type === 'RUN_FINISHED') {
             finished = true;
           } else if (payload.type === 'RUN_ERROR') {
