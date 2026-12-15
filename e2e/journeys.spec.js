@@ -244,3 +244,20 @@ test('Scripture is fetched as the references arrive, and opens from the answer�
   await expect(answer.locator('.acf-scripture')).toContainText('Verse 1 of Romans 6:4.');
   await expect(answer.locator('.acf-scripture')).toContainText('World English Bible');
 });
+
+test('in Arabic, an English answer still reads left to right, and an Arabic question right to left', async ({ page }) => {
+  await mockAskFather(page);
+  await page.addInitScript(() => localStorage.setItem('cf-lang', 'ar'));
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+
+  await page.getByLabel('Your question').fill('ما هو التأله؟');
+  await page.getByRole('button', { name: 'Send question' }).click();
+  await expect(page.locator('.acf-msg__answer')).toContainText(ANSWER);
+
+  const direction = locator => locator.evaluate(el => getComputedStyle(el).direction);
+  expect(await direction(page.locator('.acf-msg__answer > p'))).toBe('ltr');
+  expect(await direction(page.locator('.acf-msg__followup').first())).toBe('ltr');
+  expect(await direction(page.locator('.acf-passage:visible'))).toBe('ltr');
+  expect(await direction(page.locator('.acf-msg--user .acf-msg__text'))).toBe('rtl');
+});
