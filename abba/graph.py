@@ -2,6 +2,9 @@
 
     retrieve → synthesize → meta → verify → END
 
+`retrieve` also looks up the passages of Scripture the question calls for
+(scripture.py) and offers their text to the answer as sources of their own.
+
 A follow-up question ("what was his most famous book?") arrives with the earlier
 messages in `history`; `retrieve` first rewrites it to stand alone so the search
 and the citation step see whom it is about.
@@ -20,6 +23,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 from difflib import SequenceMatcher
 from functools import lru_cache
@@ -31,8 +35,11 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, StateGraph
 from pydantic import BaseModel, Field
 
+import scripture
 import settings
 from retrieval import get_retriever
+
+log = logging.getLogger("abba")
 
 
 # ── State ─────────────────────────────────────────────────────
@@ -107,6 +114,8 @@ Rules:
 - Mark what you draw from the SOURCES: right after a sentence that relies on a source, add its tag in
   square brackets, e.g. [S2], or [S1][S3] for more than one. Use only tags listed below, only for what
   that source actually says, and no other bracketed text. A sentence of your own needs no tag.
+- Sources marked HOLY SCRIPTURE are the text of the Bible itself. Where one bears on the answer, draw on it
+  and tag it like any other source; quote a phrase of it only as it is written there.
 - Be honest and gentle about where traditions differ. If the sources don't address the question, say so."""
 
 REWRITE_SYSTEM = (
@@ -126,6 +135,9 @@ def _context_block(retrieved: List[dict]) -> str:
     lines = []
     for i, r in enumerate(retrieved, 1):
         name = r.get("subject_name") or r.get("title") or ""
+        if r.get("type") == "bible":
+            lines.append(f"[S{i}] {name} (HOLY SCRIPTURE — {r['source']}):\n{r['text']}")
+            continue
         tags = [t for t in (r.get("type", ""), "VERIFIED QUOTE" if r.get("verified") else "") if t]
         tags.append(f"relevance {r.get('score', 0.0):.2f}")
         src = f" — {r['source']}" if r.get("source") else ""
@@ -245,6 +257,21 @@ def _merge_quotes(*groups: List[dict]) -> List[dict]:
     return out
 
 
+async def _scripture(question: str) -> List[dict]:
+    """The passages of Scripture the question calls for, as sources; none if the lookup fails."""
+    if not settings.SCRIPTURE_LOOKUP:
+        return []
+    try:
+        passages = await scripture.pick(question)
+        found = await scripture.fetch(passages) if passages else []
+    except Exception:
+        log.warning("scripture lookup failed", exc_info=True)
+        return []
+    if found:
+        get_stream_writer()({"kind": "status", "text": f"Reading {', '.join(f['title'] for f in found)}…"})
+    return found
+
+
 async def retrieve(state: State) -> dict:
     get_stream_writer()({"kind": "status", "text": "Searching the Fathers…"})
     question = state["question"]
@@ -252,20 +279,24 @@ async def retrieve(state: State) -> dict:
     if history := _history(state):
         question = out["standalone"] = await _standalone(question, history)
 
-    fid = _focus_father_id(state)
-    if not fid:
-        retrieved = await asyncio.to_thread(_search, question, settings.TOP_K)
-    else:
-        focused, general = await asyncio.gather(
-            asyncio.to_thread(_search, question, FOCUS_K, [fid, *FATHER_ALIASES.get(fid, [])]),
-            asyncio.to_thread(_search, question, settings.TOP_K),
-        )
-        # Name comes from the index, not the client, so it is safe to put in the prompt.
-        out["focus_name"] = next((h["subject_name"] for h in focused if h.get("subject_name")), None)
-        retrieved = _merge(focused, general, settings.TOP_K)
+    async def corpus():
+        fid = _focus_father_id(state)
+        if not fid:
+            retrieved = await asyncio.to_thread(_search, question, settings.TOP_K)
+        else:
+            focused, general = await asyncio.gather(
+                asyncio.to_thread(_search, question, FOCUS_K, [fid, *FATHER_ALIASES.get(fid, [])]),
+                asyncio.to_thread(_search, question, settings.TOP_K),
+            )
+            # Name comes from the index, not the client, so it is safe to put in the prompt.
+            out["focus_name"] = next((h["subject_name"] for h in focused if h.get("subject_name")), None)
+            retrieved = _merge(focused, general, settings.TOP_K)
+        by_subject, by_topic = await asyncio.gather(_subject_quotes(question, retrieved), _topic_quotes(question))
+        return retrieved, _merge_quotes(by_subject, by_topic)
 
-    by_subject, by_topic = await asyncio.gather(_subject_quotes(question, retrieved), _topic_quotes(question))
-    return {**out, "retrieved": retrieved, "quotes": _merge_quotes(by_subject, by_topic)}
+    # Scripture is looked up while the corpus is searched; its passages follow the corpus's sources.
+    (retrieved, quotes), bible = await asyncio.gather(corpus(), _scripture(question))
+    return {**out, "retrieved": retrieved + bible, "quotes": quotes}
 
 
 async def synthesize(state: State) -> dict:
@@ -348,12 +379,14 @@ async def verify(state: State) -> dict:
         if fb := _fallback_citation(_citable(state)):
             citations.append(fb)
 
-    scripture = [s for s in proposed.get("scripture", []) if _looks_like_ref(s)][:3]
     followups = [q for q in proposed.get("followups", []) if q.strip()][:2]
 
     sources = _cited_sources(state.get("answer", ""), state.get("retrieved", []))
+    # A passage the answer already shows as a source needs no reference beneath it too
+    shown = {_norm(s["title"]) for s in sources if s["source"] == scripture.TRANSLATION}
+    refs = [s for s in proposed.get("scripture", []) if _looks_like_ref(s) and _norm(s) not in shown][:3]
 
-    result = {"citations": citations, "sources": sources, "scripture": scripture, "followups": followups}
+    result = {"citations": citations, "sources": sources, "scripture": refs, "followups": followups}
     writer({"kind": "meta", **result})  # final payload on the custom channel
     return result
 
@@ -467,8 +500,14 @@ def _cited_sources(answer: str, retrieved: List[dict]) -> List[dict]:
     return out
 
 
+# "John 3:5", "1 Corinthians 13:4-7", "Song of Solomon 2:1", "Psalm 23"; not "Council of Chalcedon (451 AD)"
+_REF = re.compile(
+    r"^(?:[1-3] ?)?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \d+(?::\d+(?:[-–]\d+(?::\d+)?)?(?:, ?\d+(?:[-–]\d+)?)*)?$"
+)
+
+
 def _looks_like_ref(s: str) -> bool:
-    return bool(re.match(r"^[1-3]?\s?[A-Z][a-z]+.*\d", s.strip()))
+    return bool(_REF.match(s.strip()))
 
 
 # ── Build ─────────────────────────────────────────────────────
