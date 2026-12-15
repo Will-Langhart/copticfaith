@@ -175,8 +175,8 @@ function AnswerSample() {
     <section className="ask-sample" aria-labelledby="ask-sample-title">
       <h2 className="ask-welcome__label" id="ask-sample-title">How an answer reads</h2>
       <div className="ask-sample__card">
-        <div className="acf-msg acf-msg--user"><p className="acf-msg__text">{SAMPLE.question}</p></div>
-        <div className="acf-msg__answer ask-sample__answer">
+        <div className="acf-msg acf-msg--user"><p className="acf-msg__text" dir="auto">{SAMPLE.question}</p></div>
+        <div className="acf-msg__answer ask-sample__answer" dir="auto">
           <p>
             {SAMPLE.answer.map(([sentence, n]) => (
               <span key={n}>{sentence}<sup><span className="acf-cite ask-sample__cite">{n}</span></sup> </span>

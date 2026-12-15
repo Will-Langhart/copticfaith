@@ -67,7 +67,7 @@ export function CitationCard({ citation }) {
           {citation.name.replace(/^(Saint|The Scholar)\s/, '').charAt(0)}
         </span>
       </div>
-      <div className="acf-citation__body">
+      <div className="acf-citation__body" dir="auto">
         <span className="acf-citation__name">{citation.name}</span>
         {citation.work && <span className="acf-citation__work">{citation.work}</span>}
         {citation.quote && <p className="acf-citation__quote">"{citation.quote}"</p>}
@@ -114,7 +114,7 @@ export function PassageCard({ passage, number, id }) {
   // A site page's "source" is only its own address; a verse's repeats its title
   const source = /copticfaith\.app/.test(passage.source) || passage.source === passage.title ? '' : passage.source;
   return (
-    <div className="acf-passage" data-passage={id}>
+    <div className="acf-passage" data-passage={id} dir="auto">
       <p className="acf-passage__head">
         <span className="acf-passage__num">{number}</span>
         <span className="acf-passage__title">{passage.title}</span>
@@ -323,7 +323,7 @@ export default function Message({ msg, focusFatherId }) {
   if (msg.role === 'user') {
     return (
       <div className="acf-msg acf-msg--user">
-        <p className="acf-msg__text">{msg.text}</p>
+        <p className="acf-msg__text" dir="auto">{msg.text}</p>
       </div>
     );
   }
@@ -377,7 +377,8 @@ export default function Message({ msg, focusFatherId }) {
 
   return (
     <div className="acf-msg acf-msg--father">
-      <div className="acf-msg__answer">
+      {/* Answers are in English whatever the site's language: each block takes its direction from its own text */}
+      <div className="acf-msg__answer" dir="auto">
         {paragraphs.map((para, i) => (
           <AnswerParagraph
             key={i}
@@ -422,7 +423,7 @@ export default function Message({ msg, focusFatherId }) {
       {suggestedFollowUps.length > 0 && (
         <div className="acf-msg__followups">
           {suggestedFollowUps.map((q, i) => (
-            <button key={i} className="acf-msg__followup" data-question={q}>
+            <button key={i} className="acf-msg__followup" data-question={q} dir="auto">
               {q}
             </button>
           ))}
