@@ -49,3 +49,9 @@ HISTORY_MESSAGES = int(os.getenv("HISTORY_MESSAGES", "6"))
 # Safety net: if meta proposes no citations but a verified quote was retrieved,
 # surface the top one so the "Fathers Speak" card still populates.
 CITATION_FALLBACK = os.getenv("CITATION_FALLBACK", "true").strip().lower() != "false"
+
+# Holy Scripture: retrieve looks up the passages a question calls for (scripture.py)
+# and offers their text as sources. "false" turns the lookup off.
+SCRIPTURE_LOOKUP = os.getenv("SCRIPTURE_LOOKUP", "true").strip().lower() != "false"
+SCRIPTURE_K = int(os.getenv("SCRIPTURE_K", "3"))
+SCRIPTURE_TIMEOUT = float(os.getenv("SCRIPTURE_TIMEOUT", "4"))
