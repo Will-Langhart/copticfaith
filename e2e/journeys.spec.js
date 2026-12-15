@@ -54,11 +54,10 @@ test("the essay's old section links lead to its new address", async ({ page }) =
   await expect(page.locator('#eucharist')).toBeInViewport({ timeout: 15000 });
 });
 
-test('a question from the Explore page, or an old /ask link, opens in the chat', async ({ page }) => {
+test("the Explore page's question of the day, or an old /ask link, opens in the chat", async ({ page }) => {
   await mockAskFather(page);
   await page.goto('/explore');
-  await page.getByLabel('Your question').fill('What is theosis?');
-  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await page.locator('.home-card--ask').click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('.acf-msg__answer')).toContainText(ANSWER);
 
@@ -108,6 +107,29 @@ test("the welcome offers today's question and a Father to ask", async ({ page })
   await expect(page.locator('.acf-msg__answer')).toContainText(ANSWER);
 });
 
+test('the welcome shows today in the Church, the Fathers, and how an answer reads', async ({ page }) => {
+  await page.goto('/');
+  const day = page.getByRole('region', { name: 'Today in the Church' });
+  await expect(day.getByRole('link', { name: /Today's Gospel/ })).toHaveAttribute('href', '/daily-readings');
+  await expect(day.getByRole('link', { name: /Commemorated today|Next feast/ })).toHaveAttribute('href', '/saints-calendar');
+
+  await expect(page.locator('.father-picker__dates').first()).toHaveText(/\d/);
+  await expect(page.locator('.ask-welcome__more')).toHaveAttribute('href', '/fathers');
+
+  const sample = page.getByRole('region', { name: 'How an answer reads' });
+  await expect(sample.locator('.ask-sample__cite')).toHaveCount(2);
+  await expect(sample.locator('.acf-passage')).toHaveCount(2);
+  await expect(sample.getByRole('link', { name: 'Read it in context →' }).first()).toHaveAttribute('href', '/salvation');
+});
+
+test('the Explore page leads with the library and sends questions to the chat', async ({ page }) => {
+  await page.goto('/explore');
+  await expect(page.locator('.home-library__card')).toHaveCount(9);
+  await page.getByRole('link', { name: 'Ask the Fathers a question' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByLabel('Your question')).toBeVisible();
+});
+
 test('a finished answer can be copied and rated', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await mockAskFather(page);
@@ -139,8 +161,8 @@ test('the question box counts down near its limit', async ({ page }) => {
 
 test('a tagged sentence leads to the passage it draws on, and Scripture opens', async ({ page }) => {
   await mockAskFather(page);
-  await page.route('https://bible-api.com/**', route => route.fulfill({
-    json: { reference: '2 Peter 1:4', text: 'that through these you may become partakers of the divine nature' },
+  await page.route('**/api/bible?**', route => route.fulfill({
+    json: { ref: '2 Peter 1:4', text: 'that through these you may become partakers of the divine nature', translation: 'World English Bible', lang: 'en', dir: 'ltr' },
   }));
   await page.goto('/');
   await page.getByLabel('Your question').fill('What is theosis?');
@@ -161,4 +183,81 @@ test('a tagged sentence leads to the passage it draws on, and Scripture opens', 
 
   await page.locator('button.acf-msg__scripture-ref:visible').click();
   await expect(page.locator('.acf-scripture:visible')).toContainText('partakers of the divine nature');
+});
+
+/** Answers /api/bible with the passage asked for: `count` numbered verses. */
+function mockBible(page, count = 13) {
+  const asked = [];
+  page.route('**/api/bible?**', route => {
+    const ref = new URL(route.request().url()).searchParams.get('ref');
+    asked.push(ref);
+    const verses = Array.from({ length: count }, (_, i) => ({ chapter: 1, verse: i + 1, text: `Verse ${i + 1} of ${ref}.` }));
+    return route.fulfill({
+      json: { ref, text: verses.map(v => v.text).join(' '), verses, translation: 'World English Bible', lang: 'en', dir: 'ltr' },
+    });
+  });
+  return asked;
+}
+
+test('the welcome reads today’s Gospel, and asks the Fathers about it', async ({ page }) => {
+  await mockAskFather(page);
+  mockBible(page);
+  await page.goto('/');
+
+  const gospel = page.locator('.ask-gospel');
+  await expect(gospel.getByRole('link', { name: /Today's Gospel/ })).toHaveAttribute('href', '/daily-readings');
+  await expect(gospel.locator('.ask-gospel__text')).toContainText('Verse 3 of');
+  await expect(gospel.locator('.ask-gospel__text')).not.toContainText('Verse 4 of');
+  await gospel.getByRole('button', { name: 'Read all 13 verses' }).click();
+  await expect(gospel.locator('.ask-gospel__text')).toContainText('Verse 13 of');
+  await expect(gospel).toContainText('World English Bible');
+
+  await gospel.getByRole('button', { name: 'Ask the Fathers about this passage' }).click();
+  await expect(page.locator('.acf-msg--user')).toContainText("How do the Fathers read today's Gospel");
+  await expect(page.locator('.acf-msg__answer')).toContainText(ANSWER);
+});
+
+test('Scripture is fetched as the references arrive, and opens from the answer’s own words', async ({ page }) => {
+  const asked = mockBible(page, 2);
+  const prose = 'We are buried with Him, as Romans 6:4 says.';
+  const events = [
+    { type: 'RUN_STARTED' },
+    { type: 'TEXT_MESSAGE_CONTENT', delta: prose },
+    { type: 'TEXT_MESSAGE_END' },
+    { type: 'CUSTOM', name: 'references', value: { citations: [], sources: [], scripture: ['2 Peter 1:4'], suggestedFollowUps: [] } },
+    { type: 'RUN_FINISHED' },
+  ];
+  await page.route('**/api/ask-father', route => route.fulfill({
+    status: 200,
+    contentType: 'text/event-stream',
+    body: events.map(e => `data: ${JSON.stringify(e)}\n\n`).join(''),
+  }));
+  await page.goto('/');
+  await page.getByLabel('Your question').fill('What is baptism?');
+  await page.getByRole('button', { name: 'Send question' }).click();
+
+  // Fetched before anyone taps it
+  await expect.poll(() => asked).toContain('2 Peter 1:4');
+
+  const answer = page.locator('.acf-msg__answer');
+  await answer.getByRole('button', { name: 'Romans 6:4' }).click();
+  await expect(answer.locator('.acf-scripture')).toContainText('Verse 1 of Romans 6:4.');
+  await expect(answer.locator('.acf-scripture')).toContainText('World English Bible');
+});
+
+test('in Arabic, an English answer still reads left to right, and an Arabic question right to left', async ({ page }) => {
+  await mockAskFather(page);
+  await page.addInitScript(() => localStorage.setItem('cf-lang', 'ar'));
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+
+  await page.getByLabel('Your question').fill('ما هو التأله؟');
+  await page.getByRole('button', { name: 'Send question' }).click();
+  await expect(page.locator('.acf-msg__answer')).toContainText(ANSWER);
+
+  const direction = locator => locator.evaluate(el => getComputedStyle(el).direction);
+  expect(await direction(page.locator('.acf-msg__answer > p'))).toBe('ltr');
+  expect(await direction(page.locator('.acf-msg__followup').first())).toBe('ltr');
+  expect(await direction(page.locator('.acf-passage:visible'))).toBe('ltr');
+  expect(await direction(page.locator('.acf-msg--user .acf-msg__text'))).toBe('rtl');
 });

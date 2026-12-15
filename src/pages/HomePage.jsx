@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import PageShell from '../components/PageShell';
 import ReflectionOfTheDay from '../components/ReflectionOfTheDay';
-import { DEFAULT_SUGGESTIONS } from '../components/askFatherChat';
 import { COPTIC_MONTHS, getNextFeast, getSaintsForDay, gregorianToCoptic } from '../data/saints';
 import { getReadingsForDay, questionForDay, refToLabel } from '../data/lectionary';
 import { ESSAY_PATH } from '../data/sectionMeta';
@@ -15,13 +14,14 @@ const LIBRARY = [
   { to: '/church-history', title: 'Church History', text: 'From Saint Mark in Alexandria to Chalcedon and after.' },
   { to: '/intercession-of-saints', title: 'Intercession of the Saints', text: 'Why the Church asks the saints to pray for us.' },
   { to: '/books', title: 'Books', text: 'The Popular Patristics Series and a reading list.' },
+  { to: '/glossary', title: 'Glossary', text: 'Theosis, homoousios, Theotokos, miaphysitism, and more, defined plainly.' },
+  { to: '/scripture-index', title: 'Scripture Index', text: 'Every passage of Scripture cited across the site, and where.' },
+  { to: '/faq', title: 'Questions & Answers', text: 'Common questions about Coptic Orthodox beliefs and practice.' },
 ];
 
 const askHref = question => `/?q=${encodeURIComponent(question)}`;
 
 export default function HomePage() {
-  const navigate = useNavigate();
-  const [question, setQuestion] = useState('');
   const [today] = useState(() => new Date());
 
   const coptic = gregorianToCoptic(today);
@@ -33,11 +33,6 @@ export default function HomePage() {
 
   const questionOfTheDay = questionForDay(readings);
 
-  function handleSubmit(e) {
-    e.preventDefault();
-    if (question.trim()) navigate(askHref(question.trim()));
-  }
-
   return (
     <PageShell flush drawer={false}>
       <section className="home-hero">
@@ -46,37 +41,27 @@ export default function HomePage() {
           <p className="home-hero__eyebrow">
             {[weekday, copticDate, readings.fast].filter(Boolean).join(' · ')}
           </p>
-          <h1 className="home-hero__title">In the Words of the Church Fathers</h1>
+          <h1 className="home-hero__title">Explore the Faith</h1>
           <p className="home-hero__text">
-            Ask about the Coptic Orthodox faith and read the answer in the context of the Fathers'
-            own writings and Holy Scripture, with each passage cited.
+            The Church's teaching, the lives of her Fathers, her calendar and her history — the
+            library every answer in the chat links back to.
           </p>
+          <Link to="/" className="home-hero__cta">Ask the Fathers a question</Link>
+        </div>
+      </section>
 
-          <form className="home-ask" onSubmit={handleSubmit}>
-            <input
-              className="home-ask__input"
-              type="text"
-              value={question}
-              onChange={e => setQuestion(e.target.value)}
-              placeholder="Why does the Coptic Church baptize infants?"
-              maxLength={500}
-              aria-label="Your question"
-            />
-            <button className="home-ask__submit" type="submit" disabled={!question.trim()} aria-label="Ask">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 19V5M5 12l7-7 7 7" />
-              </svg>
-            </button>
-          </form>
-
-          <div className="home-hero__suggestions">
-            {DEFAULT_SUGGESTIONS.map(s => (
-              <Link key={s} to={askHref(s)} className="home-hero__suggestion">{s}</Link>
-            ))}
-          </div>
-          <p className="home-hero__disclaimer">
-            Answers are AI-generated from patristic sources. Always consult your priest for pastoral guidance.
-          </p>
+      <section className="home-section" aria-labelledby="home-library">
+        <div className="home-section__head">
+          <h2 id="home-library" className="home-section__title">The Library</h2>
+          <p className="home-section__aside">Start anywhere.</p>
+        </div>
+        <div className="home-library">
+          {LIBRARY.map(page => (
+            <Link key={page.to} to={page.to} className="home-library__card">
+              <span className="home-library__title">{page.title}</span>
+              <span className="home-library__text">{page.text}</span>
+            </Link>
+          ))}
         </div>
       </section>
 
@@ -108,21 +93,6 @@ export default function HomePage() {
       </section>
 
       <ReflectionOfTheDay />
-
-      <section className="home-section" aria-labelledby="home-library">
-        <div className="home-section__head">
-          <h2 id="home-library" className="home-section__title">The Library</h2>
-          <p className="home-section__aside">Everything the Fathers' answers link back to.</p>
-        </div>
-        <div className="home-library">
-          {LIBRARY.map(page => (
-            <Link key={page.to} to={page.to} className="home-library__card">
-              <span className="home-library__title">{page.title}</span>
-              <span className="home-library__text">{page.text}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
 
       <section className="home-section">
         <Link to={ESSAY_PATH} className="home-essay">

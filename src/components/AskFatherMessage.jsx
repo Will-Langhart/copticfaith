@@ -1,8 +1,9 @@
-import { Fragment, useState } from 'react';
+import { Fragment, isValidElement, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { track } from '@vercel/analytics';
 import { getFatherByID } from './askFatherChat';
-import { fetchPassage } from '../data/bible';
+import { splitRefs } from '../data/bibleRef';
+import { usePassage } from './usePassage';
 
 // Names to link in answer prose. Only unambiguous forms: "Cyril" or "Gregory"
 // alone could be either of two Fathers, so those need their qualifier.
@@ -66,7 +67,7 @@ export function CitationCard({ citation }) {
           {citation.name.replace(/^(Saint|The Scholar)\s/, '').charAt(0)}
         </span>
       </div>
-      <div className="acf-citation__body">
+      <div className="acf-citation__body" dir="auto">
         <span className="acf-citation__name">{citation.name}</span>
         {citation.work && <span className="acf-citation__work">{citation.work}</span>}
         {citation.quote && <p className="acf-citation__quote">"{citation.quote}"</p>}
@@ -113,7 +114,7 @@ export function PassageCard({ passage, number, id }) {
   // A site page's "source" is only its own address; a verse's repeats its title
   const source = /copticfaith\.app/.test(passage.source) || passage.source === passage.title ? '' : passage.source;
   return (
-    <div className="acf-passage" data-passage={id}>
+    <div className="acf-passage" data-passage={id} dir="auto">
       <p className="acf-passage__head">
         <span className="acf-passage__num">{number}</span>
         <span className="acf-passage__title">{passage.title}</span>
@@ -133,47 +134,67 @@ export function PassageCard({ passage, number, id }) {
 }
 
 // ── Scripture ─────────────────────────────────────────────────
+/** An opened passage, in a block of its own. */
+function ScripturePassage({ passageRef }) {
+  const passage = usePassage(passageRef);
+  return (
+    <div className="acf-scripture" role="region" aria-label={passageRef} aria-live="polite">
+      {!passage ? (
+        <p className="acf-scripture__note">Opening {passageRef}…</p>
+      ) : passage.text ? (
+        <>
+          <p className="acf-scripture__text" lang={passage.lang} dir={passage.dir}>{passage.text}</p>
+          <p className="acf-scripture__note" lang={passage.lang} dir={passage.dir}>{passage.ref} · {passage.translation}</p>
+        </>
+      ) : (
+        <p className="acf-scripture__note">{passage.error}</p>
+      )}
+    </div>
+  );
+}
+
 /** Scripture references that open the passage beneath them. */
 export function ScriptureRefs({ refs }) {
   const [open, setOpen] = useState(null);
-  const [passages, setPassages] = useState({});
-
-  async function toggle(ref) {
-    if (open === ref) return setOpen(null);
-    setOpen(ref);
-    if (!passages[ref]) {
-      const passage = await fetchPassage(ref.replace(/[–—]/g, '-'));
-      setPassages(ps => ({ ...ps, [ref]: passage }));
-    }
-  }
-
-  const passage = open && passages[open];
   return (
     <>
       {refs.map(ref => (
         <button
           key={ref}
           className="acf-msg__scripture-ref"
-          onClick={() => toggle(ref)}
+          onClick={() => setOpen(o => (o === ref ? null : ref))}
           aria-expanded={open === ref}
         >
           {ref}
         </button>
       ))}
-      {open && (
-        <div className="acf-scripture" role="region" aria-label={open} aria-live="polite">
-          {!passage ? (
-            <p className="acf-scripture__note">Opening {open}…</p>
-          ) : passage.text ? (
-            <>
-              <p className="acf-scripture__text">{passage.text}</p>
-              <p className="acf-scripture__note">{passage.ref} · World English Bible</p>
-            </>
-          ) : (
-            <p className="acf-scripture__note">{passage.error}</p>
-          )}
-        </div>
-      )}
+      {open && <ScripturePassage passageRef={open} />}
+    </>
+  );
+}
+
+/**
+ * A paragraph of an answer. A reference written in it ({ ref } among its
+ * pieces) opens its passage beneath the paragraph, where the reader is.
+ */
+function AnswerParagraph({ pieces, cursor }) {
+  const [open, setOpen] = useState(null);
+  return (
+    <>
+      <p>
+        {pieces.map((piece, i) => (piece?.ref && !isValidElement(piece) ? (
+          <button
+            key={i}
+            className="acf-msg__verse"
+            onClick={() => setOpen(o => (o === piece.ref ? null : piece.ref))}
+            aria-expanded={open === piece.ref}
+          >
+            {piece.ref}
+          </button>
+        ) : <Fragment key={i}>{piece}</Fragment>))}
+        {cursor}
+      </p>
+      {open && <ScripturePassage passageRef={open} />}
     </>
   );
 }
@@ -302,7 +323,7 @@ export default function Message({ msg, focusFatherId }) {
   if (msg.role === 'user') {
     return (
       <div className="acf-msg acf-msg--user">
-        <p className="acf-msg__text">{msg.text}</p>
+        <p className="acf-msg__text" dir="auto">{msg.text}</p>
       </div>
     );
   }
@@ -336,10 +357,14 @@ export default function Message({ msg, focusFatherId }) {
   const paragraphs = (streaming ? answer.replace(/\s*\[S?\d*$/, '') : answer).split('\n\n');
   const linked = new Set();
 
-  // Prose with Fathers' names linked and source tags as numbered buttons
-  const render = para => para.split(SOURCE_SPLIT).map((piece, j) => {
+  // Prose with Fathers' names linked, source tags as numbered buttons, and,
+  // once the answer is whole, Scripture references to open
+  const render = para => para.split(SOURCE_SPLIT).flatMap((piece, j) => {
     const n = Number(piece.match(/\[S(\d+)\]/)?.[1]);
-    if (!n) return <Fragment key={j}>{linkFathers(piece, linked, focusFatherId)}</Fragment>;
+    if (!n) {
+      return linkFathers(piece, linked, focusFatherId)
+        .flatMap(part => (typeof part === 'string' && !streaming ? splitRefs(part) : [part]));
+    }
     const number = numbers.get(n);
     return number && (
       <sup key={`s${j}`}>
@@ -352,14 +377,14 @@ export default function Message({ msg, focusFatherId }) {
 
   return (
     <div className="acf-msg acf-msg--father">
-      <div className="acf-msg__answer">
+      {/* Answers are in English whatever the site's language: each block takes its direction from its own text */}
+      <div className="acf-msg__answer" dir="auto">
         {paragraphs.map((para, i) => (
-          <p key={i}>
-            {render(para)}
-            {streaming && i === paragraphs.length - 1 && (
-              <span className="acf-cursor" aria-hidden="true" />
-            )}
-          </p>
+          <AnswerParagraph
+            key={i}
+            pieces={render(para)}
+            cursor={streaming && i === paragraphs.length - 1 && <span className="acf-cursor" aria-hidden="true" />}
+          />
         ))}
       </div>
 
@@ -398,7 +423,7 @@ export default function Message({ msg, focusFatherId }) {
       {suggestedFollowUps.length > 0 && (
         <div className="acf-msg__followups">
           {suggestedFollowUps.map((q, i) => (
-            <button key={i} className="acf-msg__followup" data-question={q}>
+            <button key={i} className="acf-msg__followup" data-question={q} dir="auto">
               {q}
             </button>
           ))}

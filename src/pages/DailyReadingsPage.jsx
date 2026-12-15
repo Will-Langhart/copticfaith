@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import PageShell from '../components/PageShell';
 import { gregorianToCoptic, COPTIC_MONTHS } from '../data/saints';
 import { getReadingsForDay, refToLabel } from '../data/lectionary';
@@ -29,8 +30,9 @@ function ReadingPanel({ label, icon, reference, passage, isLoading, isOpen, onTo
             <p className="dr-panel__error">{passage.error}</p>
           ) : passage?.text ? (
             <>
-              <p className="dr-panel__ref-title">{passage.ref}</p>
-              <p className="dr-panel__text">{passage.text}</p>
+              <p className="dr-panel__ref-title" lang={passage.lang} dir={passage.dir}>{passage.ref}</p>
+              <p className="dr-panel__text" lang={passage.lang} dir={passage.dir}>{passage.text}</p>
+              <p className="dr-panel__translation">{passage.translation}</p>
             </>
           ) : null}
         </div>
@@ -56,7 +58,9 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 export default function DailyReadingsPage() {
   const [date, setDate] = useState(new Date());
   const [openPanel, setOpenPanel] = useState('pauline'); // which panel is expanded
-  const [passages, setPassages] = useState({});         // ref → { ref, text, error }
+  const { i18n } = useTranslation();
+  const lang = i18n.language?.startsWith('ar') ? 'ar' : 'en';
+  const [passages, setPassages] = useState({});         // `${lang}:${ref}` → { ref, text, error }
   const [loadingSet, setLoadingSet] = useState(new Set());
 
   const coptic = gregorianToCoptic(date);
@@ -72,19 +76,20 @@ export default function DailyReadingsPage() {
 
   // When the date or a panel opens, fetch that passage if not already cached
   const fetchIfNeeded = useCallback(async (ref) => {
-    if (!ref || passages[ref] || loadingSet.has(ref)) return;
-    setLoadingSet(prev => new Set(prev).add(ref));
-    const result = await fetchPassage(ref);
-    setPassages(prev => ({ ...prev, [ref]: result }));
-    setLoadingSet(prev => { const s = new Set(prev); s.delete(ref); return s; });
-  }, [passages, loadingSet]);
+    const key = `${lang}:${ref}`;
+    if (!ref || passages[key] || loadingSet.has(key)) return;
+    setLoadingSet(prev => new Set(prev).add(key));
+    const result = await fetchPassage(ref, lang);
+    setPassages(prev => ({ ...prev, [key]: result }));
+    setLoadingSet(prev => { const s = new Set(prev); s.delete(key); return s; });
+  }, [passages, loadingSet, lang]);
 
   // Pre-fetch the open panel whenever it or the date changes
   useEffect(() => {
     const panel = PANELS.find(p => p.key === openPanel);
     if (panel?.ref) fetchIfNeeded(panel.ref);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openPanel, date]);
+  }, [openPanel, date, lang]);
 
   // When date changes, reset passages cache and reopen first panel
   useEffect(() => {
@@ -178,8 +183,8 @@ export default function DailyReadingsPage() {
               label={label}
               icon={icon}
               reference={ref}
-              passage={passages[ref]}
-              isLoading={loadingSet.has(ref)}
+              passage={passages[`${lang}:${ref}`]}
+              isLoading={loadingSet.has(`${lang}:${ref}`)}
               isOpen={openPanel === key}
               onToggle={() => handleToggle(key, ref)}
             />
@@ -200,7 +205,7 @@ export default function DailyReadingsPage() {
             </div>
             <div className="dr-about__col">
               <h3>Feast Days</h3>
-              <p>On major feasts the ordinary weekly readings are replaced by specific passages that illuminate the mystery being celebrated. The Seven Great Feasts of the Lord and the Seven Great Feasts of the Virgin each have their own appointed lectionary. Scripture text is provided by the World English Bible (WEB), a modern public-domain translation.</p>
+              <p>On major feasts the ordinary weekly readings are replaced by specific passages that illuminate the mystery being celebrated. The Seven Great Feasts of the Lord and the Seven Great Feasts of the Virgin each have their own appointed lectionary. Scripture text is provided by the World English Bible (WEB), a modern public-domain translation, and in Arabic by the Van Dyck.</p>
             </div>
           </div>
         </section>

@@ -70,6 +70,14 @@
   text-align: center;
 }
 
+.father-picker__dates {
+  margin-top: -0.2rem;
+  font-size: 0.65rem;
+  line-height: 1.2;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
 /* ── Compact: a grid of portraits only, for the sidebar ── */
 .father-picker--compact {
   display: grid;

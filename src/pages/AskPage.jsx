@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import PageShell from '../components/PageShell';
 import Message, { CitationCard, PassageCard, ScriptureRefs } from '../components/AskFatherMessage';
+import { usePassage } from '../components/usePassage';
 import FatherPicker, { FatherAvatar } from '../components/FatherPicker';
 import {
   DEFAULT_SUGGESTIONS, fatherContext, getFatherByID, shortName, useAskFatherChat,
 } from '../components/askFatherChat';
-import { getReadingsForDay, questionForDay } from '../data/lectionary';
+import { getReadingsForDay, questionForDay, refToLabel } from '../data/lectionary';
 import { relatedPages } from '../data/relatedPages';
-import { gregorianToCoptic } from '../data/saints';
+import { COPTIC_MONTHS, getNextFeast, getSaintsForDay, gregorianToCoptic } from '../data/saints';
 import { ESSAY_PATH, SECTIONS } from '../data/sectionMeta';
 import './AskPage.css';
 
@@ -86,16 +87,111 @@ const RAIL_KEY = 'ask-rail';
 const isWide = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 900px)').matches;
 const MAX_QUESTION = 500;
 
-/** Today in the Church, as a line of context and a question to ask about it. */
+/** Today in the Church: a line of context, a question to ask about it, its Gospel and its saints. */
 function today() {
   const date = new Date();
   const coptic = gregorianToCoptic(date);
   const readings = getReadingsForDay(date, coptic.month, coptic.day);
+  const saints = getSaintsForDay(coptic.month, coptic.day);
+  const next = getNextFeast(coptic.month, coptic.day);
   const weekday = date.toLocaleDateString('en-US', { weekday: 'long' });
   return {
     when: [weekday, `${coptic.day} ${coptic.monthName}`, readings.fast].filter(Boolean).join(' · '),
     question: questionForDay(readings),
+    gospel: readings.gospel,
+    saints: saints.length > 0
+      ? `Commemorated today · ${saints.map(s => s.name).join(' · ')}`
+      : `Next feast · ${next.name}, ${next.copticDay} ${COPTIC_MONTHS[next.copticMonth - 1]?.name}`,
   };
+}
+
+// Verses of today's Gospel on the welcome before "Read all"
+const GOSPEL_OPENING = 3;
+
+/** Today's Gospel: its opening verses on the welcome, the rest a tap away, and a question to ask about it. */
+function TodaysGospel({ gospelRef }) {
+  const passage = usePassage(gospelRef);
+  const [whole, setWhole] = useState(false);
+  const label = refToLabel(gospelRef);
+  const heading = <Link to="/daily-readings" className="ask-day__link">Today's Gospel · {label}</Link>;
+  if (passage && !passage.text) return <div className="ask-day__links">{heading}</div>;
+
+  const verses = passage?.verses ?? [];
+  const more = verses.length > GOSPEL_OPENING;
+  return (
+    <figure className="ask-gospel">
+      <figcaption className="ask-gospel__head">{heading}</figcaption>
+      <blockquote className="ask-gospel__text" lang={passage?.lang} dir={passage?.dir} aria-busy={!passage}>
+        {!passage ? <span className="ask-gospel__opening">Opening today's Gospel…</span> : (<>
+          {(whole ? verses : verses.slice(0, GOSPEL_OPENING)).map(v => (
+            <span key={`${v.chapter}:${v.verse}`}><sup className="ask-gospel__num">{v.verse}</sup>{v.text} </span>
+          ))}
+          {more && !whole && '…'}
+        </>)}
+      </blockquote>
+      {passage && (
+        <div className="ask-gospel__foot">
+          {more && (
+            <button className="ask-gospel__more" onClick={() => setWhole(!whole)} aria-expanded={whole}>
+              {whole ? 'Show less' : `Read all ${verses.length} verses`}
+            </button>
+          )}
+          <button className="ask-gospel__ask" data-question={`How do the Fathers read today's Gospel, ${label}?`}>
+            Ask the Fathers about this passage
+          </button>
+          <span className="ask-gospel__translation">{passage.translation}</span>
+        </div>
+      )}
+    </figure>
+  );
+}
+
+// Two passages from the Salvation page, and an answer drawn only from them
+const SAMPLE = {
+  question: 'What is theosis?',
+  answer: [
+    ['Theosis is the goal of salvation: that we become partakers of the divine nature, progressively united with God and transformed into His likeness.', 1],
+    ['The Church describes it as a lifelong journey through purification, illumination, and union.', 2],
+  ],
+  passages: [
+    {
+      n: 1,
+      title: 'Salvation & Theosis — The Goal of Salvation: Theosis',
+      text: 'The central concept of Coptic (and broadly Eastern Christian) soteriology is theosis — also called deification or divinization. It is the doctrine that the ultimate purpose of salvation is for human beings to become partakers of the divine nature — to be progressively united with God, transformed into His likeness, and granted participation in the immortal, incorruptible life that belongs to God alone.',
+      href: '/salvation',
+    },
+    {
+      n: 2,
+      title: 'Salvation & Theosis — Three Stages of Theosis',
+      text: 'The Eastern and Coptic patristic tradition describes theosis as unfolding through three progressive stages: Purification (katharsis) — the cleansing from sinful passions through repentance, ascetical discipline, fasting, and confession. Illumination (photismos) — deepening communion with God through the Holy Spirit. Union (henosis) — full participation in the divine life.',
+      href: '/salvation',
+    },
+  ],
+};
+
+/** What an answer looks like: each sentence numbered to the passage it rests on. */
+function AnswerSample() {
+  return (
+    <section className="ask-sample" aria-labelledby="ask-sample-title">
+      <h2 className="ask-welcome__label" id="ask-sample-title">How an answer reads</h2>
+      <div className="ask-sample__card">
+        <div className="acf-msg acf-msg--user"><p className="acf-msg__text" dir="auto">{SAMPLE.question}</p></div>
+        <div className="acf-msg__answer ask-sample__answer" dir="auto">
+          <p>
+            {SAMPLE.answer.map(([sentence, n]) => (
+              <span key={n}>{sentence}<sup><span className="acf-cite ask-sample__cite">{n}</span></sup> </span>
+            ))}
+          </p>
+        </div>
+        <div className="ask-sample__passages">
+          {SAMPLE.passages.map(p => <PassageCard key={p.n} passage={p} number={p.n} id={`sample-${p.n}`} />)}
+        </div>
+      </div>
+      <p className="ask-sample__note">
+        Every numbered sentence opens the passage behind it, and every passage links back to where it is written.
+      </p>
+    </section>
+  );
 }
 
 export default function AskPage() {
@@ -275,22 +371,32 @@ export default function AskPage() {
                     own writings and Holy Scripture, with each passage cited.
                   </p>
                   {!father && (
-                    <button className="ask-today" data-question={day.question}>
-                      <span className="ask-today__when">Ask about today · {day.when}</span>
-                      <span className="ask-today__question">{day.question}</span>
-                    </button>
+                    <section className="ask-day" aria-label="Today in the Church">
+                      <button className="ask-today" data-question={day.question}>
+                        <span className="ask-today__when">Ask about today · {day.when}</span>
+                        <span className="ask-today__question">{day.question}</span>
+                      </button>
+                      <TodaysGospel gospelRef={day.gospel} />
+                      <div className="ask-day__links">
+                        <Link to="/saints-calendar" className="ask-day__link">{day.saints}</Link>
+                      </div>
+                    </section>
                   )}
                   <div className="ask-welcome__suggestions">
                     {suggestions.map(s => (
                       <button key={s} className="acf-suggestion" data-question={s}>{s}</button>
                     ))}
                   </div>
-                  {!father && (
+                  {!father && (<>
                     <div className="ask-welcome__fathers">
-                      <h2 className="ask-welcome__label" id="ask-welcome-fathers">Or ask one Father</h2>
+                      <div className="ask-welcome__head">
+                        <h2 className="ask-welcome__label" id="ask-welcome-fathers">Or ask one Father</h2>
+                        <Link to="/fathers" className="ask-welcome__more">Their lives →</Link>
+                      </div>
                       <FatherPicker value={fatherId} onChange={setFatherId} labelledBy="ask-welcome-fathers" />
                     </div>
-                  )}
+                    <AnswerSample />
+                  </>)}
                 </div>
               ) : (
                 messages.map(msg => <Message key={msg.id} msg={msg} focusFatherId={pageCtx?.father_id} />)

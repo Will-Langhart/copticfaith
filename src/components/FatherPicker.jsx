@@ -17,7 +17,7 @@ export function FatherAvatar({ father, className = '' }) {
 
 /**
  * Choose one Father to ask, or all of them. `compact` shows portraits only,
- * for the sidebar; otherwise each portrait carries his name.
+ * for the sidebar; otherwise each portrait carries his name and dates.
  */
 export default function FatherPicker({ value, onChange, labelledBy, compact = false }) {
   return (
@@ -50,6 +50,7 @@ export default function FatherPicker({ value, onChange, labelledBy, compact = fa
         >
           <FatherAvatar father={f} />
           {!compact && <span className="father-picker__name">{shortName(f)}</span>}
+          {!compact && <span className="father-picker__dates">{f.dates.replace(/ AD$/, '')}</span>}
         </button>
       ))}
     </div>

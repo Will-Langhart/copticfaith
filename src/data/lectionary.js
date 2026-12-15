@@ -5,7 +5,7 @@
  * WEEKLY_READINGS: fallback cycle by day-of-week (0=Sun … 6=Sat).
  * MOVEABLE_FEASTS: keyed by days from Coptic Pascha (Palm Sunday … Pentecost).
  *
- * Scripture references use bible-api.com format: "Book chapter:verse[-verse]"
+ * Scripture references use the /api/bible format: "Book chapter:verse[-verse]"
  * Multiple passages separated by semicolons (fetched individually).
  */
 
@@ -383,7 +383,7 @@ export function getReadingsForDay(date, copticMonth, copticDay) {
   };
 }
 
-/** Parse a bible-api.com reference string into a display label. */
+/** Tidy a Scripture reference string into a display label. */
 export function refToLabel(ref) {
   return ref
     .replace(/(\d)\s*:\s*(\d)/g, '$1:$2')
