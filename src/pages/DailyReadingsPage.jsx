@@ -91,10 +91,8 @@ export default function DailyReadingsPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openPanel, date, lang]);
 
-  // When date changes, reset passages cache and reopen first panel
+  // When date changes, reopen first panel (passages are keyed by reference, so they stay valid)
   useEffect(() => {
-    setPassages({});
-    setLoadingSet(new Set());
     setOpenPanel('pauline');
   }, [date]);
 

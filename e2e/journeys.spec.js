@@ -261,3 +261,20 @@ test('in Arabic, an English answer still reads left to right, and an Arabic ques
   expect(await direction(page.locator('.acf-passage:visible'))).toBe('ltr');
   expect(await direction(page.locator('.acf-msg--user .acf-msg__text'))).toBe('rtl');
 });
+
+test('back on today, the daily readings show the open passage again', async ({ page }) => {
+  // A Saturday: a week later has the same weekday readings
+  await page.clock.setFixedTime(new Date(2026, 11, 19, 12));
+  mockBible(page);
+  await page.goto('/daily-readings');
+  const passage = page.locator('.dr-panel--open .dr-panel__text');
+  await expect(passage).toContainText('Verse 1 of 1 Thessalonians 4:13-18.');
+
+  for (let i = 0; i < 7; i++) await page.getByRole('button', { name: 'Next day' }).click();
+  await expect(page.locator('.dr-nav__greg')).toContainText('December 26');
+  await expect(passage).toContainText('Verse 1 of 1 Thessalonians 4:13-18.');
+
+  await page.getByRole('button', { name: '← Back to Today' }).click();
+  await expect(page.locator('.dr-nav__greg')).toContainText('December 19');
+  await expect(passage).toContainText('Verse 1 of 1 Thessalonians 4:13-18.');
+});
