@@ -1,4 +1,4 @@
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import PageShell from '../components/PageShell';
 import { FATHERS } from '../data/fathers';
 import { FATHERS_EXTENDED } from '../data/fathersExtended';
@@ -12,7 +12,6 @@ const RELEVANCE_LABELS = {
 
 export default function FatherProfilePage() {
   const { id } = useParams();
-  const navigate = useNavigate();
 
   const idx    = FATHERS.findIndex(f => f.id === id);
   const father = FATHERS[idx];

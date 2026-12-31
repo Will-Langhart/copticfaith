@@ -543,6 +543,16 @@
   margin: 0;
 }
 
+.acf-msg__unverified {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: rgba(var(--acf-ink), 0.7);
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid rgba(var(--acf-ink), 0.16);
+  border-radius: 0.6rem;
+}
+
 /* Answer paragraphs */
 .acf-msg__answer > p {
   font-size: 0.875rem;

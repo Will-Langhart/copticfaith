@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import Header from '../components/Header';
 import NavOverlay from '../components/NavOverlay';
 import SideDots from '../components/SideDots';
@@ -224,7 +224,7 @@ export default function MainPage() {
 
       {/* Content sections — lazy loaded */}
       <Suspense fallback={<SectionSkeleton />}>
-        {contentSections.map((section, i) => {
+        {contentSections.map((section) => {
           const SectionComponent = SECTION_COMPONENTS[section.id];
           const overallIndex = SECTIONS.findIndex(s => s.id === section.id);
           if (!SectionComponent) return null;

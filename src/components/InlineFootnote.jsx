@@ -13,6 +13,8 @@ export default function InlineFootnote({ children }) {
   const btnRef = useRef(null);
   const idRef = useRef(null);
   if (!idRef.current) {
+    // Sequential footnote numbers are assigned once per mount.
+    // eslint-disable-next-line react-hooks/globals -- module counter, not React state
     noteCounter += 1;
     idRef.current = noteCounter;
   }
