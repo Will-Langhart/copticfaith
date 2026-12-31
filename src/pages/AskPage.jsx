@@ -29,10 +29,16 @@ function Sources({ answer }) {
     return <p className="ask-sources__empty">The Fathers and Scripture behind each answer appear here.</p>;
   }
 
-  const { citations = [], scripture = [], sources: passages = [] } = answer;
+  const { citations = [], scripture = [], sources: passages = [], unverified } = answer;
 
   return (
     <>
+      {unverified && !answer.streaming && (
+        <p className="ask-sources__empty">
+          The verified citation check was unavailable. Quotation cards are hidden because these quotes were not matched to the Fathers’ corpus.
+        </p>
+      )}
+
       {passages.length > 0 && (
         <section className="ask-sources__group">
           <h3 className="ask-sources__label">Passages the answer draws on</h3>
@@ -65,7 +71,7 @@ function Sources({ answer }) {
         </section>
       )}
 
-      {passages.length === 0 && citations.length === 0 && scripture.length === 0 && related.length === 0 && !answer.streaming && (
+      {passages.length === 0 && citations.length === 0 && scripture.length === 0 && related.length === 0 && !answer.streaming && !unverified && (
         <p className="ask-sources__empty">No sources were attached to this answer.</p>
       )}
     </>

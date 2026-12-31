@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import PageShell from '../components/PageShell';
 import { FAQS } from '../data/faqs';
 
-function FaqItem({ faq, sectionId }) {
+function FaqItem({ faq }) {
   const [open, setOpen] = useState(false);
 
   return (

@@ -4,7 +4,7 @@
 
 A theological reference site for Coptic Orthodox Christianity, built for Protestant seekers and anyone exploring the ancient faith.
 
-**Live site:** [copticfaith.vercel.app](https://copticfaith.vercel.app)
+**Live site:** [copticfaith.app](https://copticfaith.app)
 
 ---
 

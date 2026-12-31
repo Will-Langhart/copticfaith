@@ -63,15 +63,23 @@ export default function SearchModal({ isOpen, onClose, onNavigate }) {
   const [results, setResults] = useState([]);
   const inputRef = useRef(null);
   const debounceRef = useRef(null);
+  const [wasOpen, setWasOpen] = useState(isOpen);
 
-  useEffect(() => {
+  // Clear the last search as the modal opens, during render so the empty
+  // field is what the visitor sees on the first paint.
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
     if (isOpen) {
       setQuery('');
       setResults([]);
-      setTimeout(() => inputRef.current?.focus(), 50);
-      // Pre-load Fuse
-      getFuse();
     }
+  }
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const focus = setTimeout(() => inputRef.current?.focus(), 50);
+    getFuse();
+    return () => clearTimeout(focus);
   }, [isOpen]);
 
   // Keyboard shortcut Cmd+K / Ctrl+K — handled in App

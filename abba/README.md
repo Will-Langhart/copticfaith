@@ -12,7 +12,8 @@ browser ──AG-UI──▶ api/ask-father.js ──▶ api/abba.py ──▶ g
 ```
 
 If the graph service is unreachable or fails before writing any of the answer,
-`api/ask-father.js` answers directly with Claude instead, without citation cards.
+`api/ask-father.js` answers directly with Claude instead, without citation cards,
+and marks the answer unverified so the widget can say the quotes were not checked.
 
 ```
 retrieve → synthesize → meta → verify → END

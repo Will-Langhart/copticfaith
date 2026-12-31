@@ -30,6 +30,39 @@ test('the drawer answers a suggested question', async ({ page }) => {
   await expect(page.locator('.acf-drawer .acf-msg__answer')).toContainText(ANSWER);
 });
 
+test('an unverified fallback answer says citations were not checked', async ({ page }) => {
+  const events = [
+    { type: 'RUN_STARTED' },
+    { type: 'STEP_STARTED', stepName: 'Answering without verified citations…' },
+    { type: 'TEXT_MESSAGE_CONTENT', delta: ANSWER },
+    { type: 'TEXT_MESSAGE_END' },
+    {
+      type: 'CUSTOM',
+      name: 'references',
+      value: {
+        citations: [],
+        sources: [],
+        scripture: ['2 Peter 1:4'],
+        suggestedFollowUps: [],
+        unverified: true,
+      },
+    },
+    { type: 'RUN_FINISHED' },
+  ];
+  await page.route('**/api/ask-father', route => route.fulfill({
+    status: 200,
+    contentType: 'text/event-stream',
+    body: events.map(e => `data: ${JSON.stringify(e)}\n\n`).join(''),
+  }));
+  await page.goto('/');
+  await page.getByLabel('Your question').fill('What is theosis?');
+  await page.getByRole('button', { name: 'Send question' }).click();
+
+  await expect(page.locator('.acf-msg__answer')).toContainText(ANSWER);
+  await expect(page.locator('.acf-msg__unverified')).toContainText('were not matched to the Fathers');
+  await expect(page.locator('.acf-citation')).toHaveCount(0);
+});
+
 test('a failed answer offers a retry', async ({ page }) => {
   await page.route('**/api/ask-father', route => route.fulfill({ status: 500, json: {} }));
   await page.goto('/');

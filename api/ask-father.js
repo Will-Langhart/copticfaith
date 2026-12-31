@@ -7,7 +7,8 @@
  *   • Direct → asks Claude directly, with a short summary of the Fathers as
  *     context. Used when no graph service is configured, and whenever the
  *     graph is unreachable or fails before writing any of the answer; such
- *     answers carry no citation cards, since only the graph verifies quotes.
+ *     answers carry no citation cards, since only the graph verifies quotes,
+ *     and they are marked unverified so the widget can say so.
  *
  * Both modes describe a run with the same internal events
  *   {type:'status'} · {type:'delta'} · {type:'meta'} · {type:'error'} · {type:'done'}
@@ -98,6 +99,7 @@ function aguiEncoder(write, { threadId, runId }) {
           sources: evt.sources ?? [],
           scripture: evt.scripture,
           suggestedFollowUps: evt.suggestedFollowUps,
+          unverified: !!evt.unverified,
         },
       });
     } else if (evt.type === 'error') {
@@ -324,9 +326,10 @@ ${FATHERS_CONTEXT}`;
 
 const META_DELIM = '⟦META⟧';
 
-// `send` is the already-open stream when the graph mode hands a request over;
-// `unverified` then withholds citation cards, since nothing has checked the quotes.
-async function askAnthropicDirect(res, { question, pageContext, journeyStage, history, run, signal, unverified }, send) {
+// `send` is the already-open stream when the graph mode hands a request over.
+// Direct answers are never quote-checked, so citation cards are withheld and
+// the client is told the citations were not verified.
+async function askAnthropicDirect(res, { question, pageContext, journeyStage, history, run, signal, unverified = true }, send) {
   const fail = (status, error) => {
     if (!send) return res.status(status).json({ error });
     send({ type: 'error', error });
@@ -377,6 +380,7 @@ async function askAnthropicDirect(res, { question, pageContext, journeyStage, hi
   }
 
   send ??= openStream(res, run);
+  if (unverified) send({ type: 'status', text: 'Answering without verified citations…' });
 
   const reader = anthropicRes.body.getReader();
   const decoder = new TextDecoder();
@@ -420,20 +424,24 @@ async function askAnthropicDirect(res, { question, pageContext, journeyStage, hi
     flushProse(true);
 
     const idx = full.indexOf(META_DELIM);
+    let meta = {};
     if (idx !== -1) {
       const tail = full.slice(idx + META_DELIM.length)
         .replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
       try {
-        const meta = JSON.parse(tail);
-        send({
-          type: 'meta',
-          citations: Array.isArray(meta.citations) && !unverified ? meta.citations : [],
-          scripture: Array.isArray(meta.scripture) ? meta.scripture : [],
-          suggestedFollowUps: Array.isArray(meta.suggestedFollowUps) ? meta.suggestedFollowUps : [],
-        });
+        meta = JSON.parse(tail);
       } catch {
         console.error('Meta JSON parse failed:', tail);
       }
+    }
+    if (idx !== -1 || unverified) {
+      send({
+        type: 'meta',
+        citations: Array.isArray(meta.citations) && !unverified ? meta.citations : [],
+        scripture: Array.isArray(meta.scripture) ? meta.scripture : [],
+        suggestedFollowUps: Array.isArray(meta.suggestedFollowUps) ? meta.suggestedFollowUps : [],
+        unverified: !!unverified,
+      });
     }
 
     send({ type: 'done' });

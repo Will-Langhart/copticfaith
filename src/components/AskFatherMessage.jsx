@@ -395,6 +395,12 @@ export default function Message({ msg, focusFatherId }) {
         <p className="acf-msg__cutoff">This answer was cut off before it finished. {retry}</p>
       )}
 
+      {msg.unverified && !streaming && (
+        <p className="acf-msg__unverified" role="status">
+          The verified citation check was unavailable. Quotation cards are hidden because these quotes were not matched to the Fathers’ corpus.
+        </p>
+      )}
+
       {passages.length > 0 && (
         <div className="acf-msg__passages">
           <p className="acf-msg__citations-label">Passages the answer draws on</p>
